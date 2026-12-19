@@ -1,0 +1,22 @@
+# Backend framework
+fastapi
+uvicorn[standard]
+
+# Configuration and validation
+pydantic[email]
+pydantic-settings
+
+# Database
+sqlalchemy[asyncio]
+asyncpg
+alembic
+
+# HTTP client
+httpx
+
+# Environment management
+python-dotenv
+
+# Testing
+pytest
+pytest-asyncio
