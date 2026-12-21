@@ -20,3 +20,8 @@ python-dotenv
 # Testing
 pytest
 pytest-asyncio
+
+python-multipart
+pymupdf
+python-docx
+email-validator
