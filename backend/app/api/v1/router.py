@@ -1,8 +1,50 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import text
+import uuid
+from pathlib import Path
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
+from app.models.student import Student
+from app.models.document import Document
+from app.models.enums import DocumentStatus
+from app.schemas.student import (
+    StudentCreate,
+    StudentResponse,
+    StudentUpdate,
+)
+from app.schemas.document import (
+    DocumentResponse,
+    DocumentExtractionResponse,
+)
+from app.services.document_storage import (
+    read_and_validate_upload,
+    save_document,
+    delete_document_file,
+)
+from app.services.document_extractor import (
+    extract_document_text,
+    classify_document,
+)
+
+from app.models.extraction import ExtractionResult
+from app.models.review import DocumentReview
+from app.models.enums import ReviewDecision
+
+from app.schemas.extraction import ExtractionResultResponse
+from app.schemas.review import (
+    DocumentReviewRequest,
+    DocumentReviewResponse,
+)
+
+from app.services.extraction_workflow import (
+    ExtractionWorkflow,
+    ExtractionWorkflowError,
+)
+from app.services.ai_extraction import AIExtractionError
 
 
 api_router = APIRouter()
@@ -16,27 +58,469 @@ async def health_check():
     }
 
 
-@api_router.get("/health/ready", tags=["Health"])
-async def readiness_check(
+# --------------------------------------------------
+# STUDENT ENDPOINTS
+# --------------------------------------------------
+
+@api_router.post(
+    "/students",
+    response_model=StudentResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Students"],
+)
+async def create_student(
+    payload: StudentCreate,
     db: AsyncSession = Depends(get_db),
 ):
-    try:
-        await db.execute(text("SELECT 1"))
+    student = Student(**payload.model_dump())
 
-        return {
-            "status": "ready",
-            "checks": {
-                "database": "connected",
-            },
-        }
+    db.add(student)
+
+    try:
+        await db.commit()
+        await db.refresh(student)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A student with this email already exists.",
+        )
+
+    return student
+
+
+@api_router.get(
+    "/students",
+    response_model=list[StudentResponse],
+    tags=["Students"],
+)
+async def list_students(
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Student).order_by(Student.created_at.desc())
+    )
+
+    return result.scalars().all()
+
+
+@api_router.get(
+    "/students/{student_id}",
+    response_model=StudentResponse,
+    tags=["Students"],
+)
+async def get_student(
+    student_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    student = await db.get(Student, student_id)
+
+    if student is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found.",
+        )
+
+    return student
+
+
+@api_router.patch(
+    "/students/{student_id}",
+    response_model=StudentResponse,
+    tags=["Students"],
+)
+async def update_student(
+    student_id: uuid.UUID,
+    payload: StudentUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    student = await db.get(Student, student_id)
+
+    if student is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found.",
+        )
+
+    updates = payload.model_dump(exclude_unset=True)
+
+    for field, value in updates.items():
+        setattr(student, field, value)
+
+    try:
+        await db.commit()
+        await db.refresh(student)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The updated email is already associated with another student.",
+        )
+
+    return student
+
+
+# --------------------------------------------------
+# DOCUMENT ENDPOINTS
+# --------------------------------------------------
+
+@api_router.post(
+    "/students/{student_id}/documents",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Documents"],
+)
+async def upload_document(
+    student_id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+):
+    student = await db.get(Student, student_id)
+
+    if student is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found.",
+        )
+
+    file_bytes, original_filename, sha256 = (
+        await read_and_validate_upload(file)
+    )
+
+    duplicate_result = await db.execute(
+        select(Document).where(
+            Document.student_id == student_id,
+            Document.sha256 == sha256,
+        )
+    )
+
+    if duplicate_result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This document has already been uploaded for this student.",
+        )
+
+    extension = Path(original_filename).suffix.lower()
+
+    stored_filename, storage_path = save_document(
+        file_bytes,
+        extension,
+    )
+
+    document = Document(
+        student_id=student_id,
+        original_filename=original_filename,
+        stored_filename=stored_filename,
+        storage_path=storage_path,
+        mime_type=file.content_type,
+        file_size=len(file_bytes),
+        sha256=sha256,
+        document_type=classify_document(original_filename),
+        status=DocumentStatus.UPLOADED,
+    )
+
+    try:
+        db.add(document)
+        await db.commit()
+        await db.refresh(document)
+    except Exception:
+        await db.rollback()
+        delete_document_file(storage_path)
+        raise
+
+    return document
+
+
+@api_router.get(
+    "/students/{student_id}/documents",
+    response_model=list[DocumentResponse],
+    tags=["Documents"],
+)
+async def list_student_documents(
+    student_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    student = await db.get(Student, student_id)
+
+    if student is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found.",
+        )
+
+    result = await db.execute(
+        select(Document)
+        .where(Document.student_id == student_id)
+        .order_by(Document.uploaded_at.desc())
+    )
+
+    return result.scalars().all()
+
+
+@api_router.get(
+    "/documents/{document_id}",
+    response_model=DocumentResponse,
+    tags=["Documents"],
+)
+async def get_document(
+    document_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    return document
+
+
+@api_router.post(
+    "/documents/{document_id}/process",
+    response_model=DocumentExtractionResponse,
+    tags=["Documents"],
+)
+async def process_document(
+    document_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    if document.status == DocumentStatus.PARSED:
+        return DocumentExtractionResponse(
+            document_id=document.id,
+            status=document.status,
+            extracted_text=document.extracted_text,
+            message="Document has already been parsed.",
+        )
+
+    document.status = DocumentStatus.PROCESSING
+    document.error_message = None
+
+    await db.commit()
+
+    try:
+        extracted_text = extract_document_text(document.storage_path)
+
+        document.extracted_text = extracted_text
+        document.status = DocumentStatus.PARSED
+        document.processed_at = datetime.now(timezone.utc)
+
+        await db.commit()
+        await db.refresh(document)
+
+        return DocumentExtractionResponse(
+            document_id=document.id,
+            status=document.status,
+            extracted_text=document.extracted_text,
+            message="Document text extracted successfully.",
+        )
 
     except Exception as exc:
+        await db.rollback()
+
+        document = await db.get(Document, document_id)
+        document.status = DocumentStatus.FAILED
+        document.error_message = str(exc)
+
+        await db.commit()
+
         raise HTTPException(
-            status_code=503,
-            detail={
-                "status": "not_ready",
-                "checks": {
-                    "database": "unavailable",
-                },
-            },
-        ) from exc
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Document processing failed. The file may be unreadable or image-based.",
+        )
+
+
+@api_router.get(
+    "/documents/{document_id}/extraction",
+    response_model=DocumentExtractionResponse,
+    tags=["Documents"],
+)
+async def get_document_extraction(
+    document_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    return DocumentExtractionResponse(
+        document_id=document.id,
+        status=document.status,
+        extracted_text=document.extracted_text,
+        message="Extracted text retrieved.",
+    )
+
+
+# --------------------------------------------------
+# AI EXTRACTION ENDPOINTS
+# --------------------------------------------------
+
+@api_router.post(
+    "/documents/{document_id}/extract",
+    response_model=ExtractionResultResponse,
+    tags=["AI Extraction"],
+)
+async def extract_document_information(
+    document_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    workflow = ExtractionWorkflow()
+
+    try:
+        extraction = await workflow.process(document, db)
+
+    except ExtractionWorkflowError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        )
+
+    except AIExtractionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        )
+
+    return ExtractionResultResponse(
+        document_id=str(extraction.document_id),
+        document_type=document.document_type,
+        extracted_data=extraction.extracted_data,
+        field_confidence=extraction.field_confidence,
+        missing_fields=extraction.missing_fields,
+        inconsistencies=extraction.inconsistencies,
+        model_name=extraction.model_name,
+        prompt_version=extraction.prompt_version,
+    )
+
+
+@api_router.get(
+    "/documents/{document_id}/ai-extraction",
+    response_model=ExtractionResultResponse,
+    tags=["AI Extraction"],
+)
+async def get_ai_extraction(
+    document_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    workflow = ExtractionWorkflow()
+
+    extraction = await workflow.get_latest(document_id, db)
+
+    if extraction is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No AI extraction result exists for this document.",
+        )
+
+    return ExtractionResultResponse(
+        document_id=str(extraction.document_id),
+        document_type=document.document_type,
+        extracted_data=extraction.extracted_data,
+        field_confidence=extraction.field_confidence,
+        missing_fields=extraction.missing_fields,
+        inconsistencies=extraction.inconsistencies,
+        model_name=extraction.model_name,
+        prompt_version=extraction.prompt_version,
+    )
+
+
+# --------------------------------------------------
+# HUMAN REVIEW ENDPOINT
+# --------------------------------------------------
+
+@api_router.post(
+    "/documents/{document_id}/review",
+    response_model=DocumentReviewResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Document Review"],
+)
+async def review_document(
+    document_id: uuid.UUID,
+    payload: DocumentReviewRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    if document.status != DocumentStatus.REVIEW_REQUIRED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Document is not currently awaiting review.",
+        )
+
+    if payload.decision == ReviewDecision.CORRECTED:
+        if payload.corrected_data is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Corrected data is required for a corrected decision.",
+            )
+
+    elif payload.corrected_data is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Corrected data is only allowed for a corrected decision.",
+        )
+
+    review = DocumentReview(
+        document_id=document.id,
+        decision=payload.decision,
+        reviewer_name=payload.reviewer_name,
+        comments=payload.comments,
+        corrected_data=payload.corrected_data,
+    )
+
+    if payload.decision == ReviewDecision.APPROVED:
+        document.status = DocumentStatus.APPROVED
+
+    elif payload.decision == ReviewDecision.REJECTED:
+        document.status = DocumentStatus.REJECTED
+
+    elif payload.decision == ReviewDecision.CORRECTED:
+        document.status = DocumentStatus.CORRECTED
+
+    db.add(review)
+    await db.commit()
+    await db.refresh(review)
+
+    return DocumentReviewResponse(
+        id=str(review.id),
+        document_id=str(review.document_id),
+        decision=review.decision,
+        reviewer_name=review.reviewer_name,
+        comments=review.comments,
+        corrected_data=review.corrected_data,
+    )

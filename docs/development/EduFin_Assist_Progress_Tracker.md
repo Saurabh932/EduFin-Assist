@@ -4,14 +4,13 @@
 Services Automation Platform\
 **Tracker purpose:** Record decisions, implementation activity,
 verification, blockers, and next steps.\
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-19 (development session)
 
 ------------------------------------------------------------------------
 
 ## 1. Current project status
 
-**Overall status:** Planning and scope definition completed;
-implementation has not yet been confirmed as started.
+**Overall status:** Day 1 foundation work is underway. The repository, local development environment, initial FastAPI service, health endpoint, automated health tests, and Docker infrastructure have been created and partially verified. Shared database configuration is the next foundation task; Feature 1 has a dedicated branch but feature implementation has not yet been verified.
 
 > Important: A roadmap, architecture proposal, or planned technology is
 > not evidence that a feature has been implemented. Update a task to
@@ -19,46 +18,21 @@ implementation has not yet been confirmed as started.
 
 ### Current milestone summary
 
-  -------------------------------------------------------------------------
-  Milestone               Status                  Notes
-  ----------------------- ----------------------- -------------------------
-  Product purpose and     Complete                Counsellor-facing
-  problem definition                              education-finance
-                                                  workflow automation
-
-  MVP feature scope       Complete                Seven product
-                                                  capabilities plus
-                                                  delivery/testing
-
-  Initial technology      Defined                 See roadmap; optional
-  stack                                           technologies remain
-                                                  conditional
-
-  High-level architecture Defined                 Modular monolith with
-                                                  separate AI subsystem
-
-  Eight-day execution     Defined                 Time-boxed target, not a
-  plan                                            production-completeness
-                                                  guarantee
-
-  Local development setup Not started /           No successful setup
-                          unverified              output has been reported
-
-  Backend implementation  Not started /           No code completion has
-                          unverified              been confirmed
-
-  Frontend implementation Not started /           No code completion has
-                          unverified              been confirmed
-
-  AI/RAG implementation   Not started /           No working pipeline has
-                          unverified              been confirmed
-
-  Automated testing       Not started /           No test results have been
-                          unverified              reported
-
-  Documentation and       In progress             Roadmap and tracker are
-  delivery                                        being created
-  -------------------------------------------------------------------------
+| Milestone | Status | Evidence / notes |
+|---|---|---|
+| Product purpose and problem definition | Complete | Counsellor-facing education-finance workflow automation |
+| MVP feature scope and roadmap | Complete | Eight feature groups documented |
+| Initial technology and architecture decisions | Complete | Modular monolith; FastAPI, React, PostgreSQL, Qdrant, Redis, LangGraph |
+| Local development environment | Verified | Python 3.12.15 installed; Node/npm, Git and Docker CLI available; RTX 4050 detected. Ollama is not installed yet. |
+| Git repository and baseline | Verified | Initial commit `a234924` (`Project Setup`) on `main`; `develop` branch created |
+| Docker infrastructure | Running / partially verified | PostgreSQL accepts connections; Redis returns `PONG`; Qdrant container is running |
+| FastAPI application and health endpoint | Verified | `/api/v1/health` manually returned HTTP 200 in Postman |
+| Initial automated API tests | Verified | `pytest -v`: 2 passed; deprecation warnings were reported |
+| Shared backend database foundation | In progress / verification pending | SQLAlchemy async engine, settings, readiness endpoint and Alembic integration were proposed; user has not yet confirmed implementation and verification |
+| Feature 1 branch | Created | Current branch reported as `feature/01-student-document-processing`; no Feature 1 implementation confirmed |
+| Frontend implementation | Not started | No frontend implementation or browser verification reported |
+| AI/RAG implementation | Not started | Ollama and AI pipelines not yet configured |
+| Documentation and delivery | In progress | Roadmap and tracker exist; tracker being updated with verified progress |
 
 ------------------------------------------------------------------------
 
@@ -84,6 +58,15 @@ implementation has not yet been confirmed as started.
 -   Qdrant is the vector store; Redis is for optional cache/task
     coordination.
 -   LangGraph is the selected workflow orchestrator.
+
+### Git workflow decisions
+
+- Use `main` for stable, verified project state.
+- Use `develop` as the integration branch.
+- Implement each roadmap feature end to end in its own branch, created from the latest `develop`.
+- Current branch reported by the user: `feature/01-student-document-processing`.
+- Merge a feature into `develop` only after its agreed acceptance criteria and tests pass; promote stable integrated work to `main`.
+- Keep shared project setup and cross-feature foundations out of feature-specific scope where practical.
 
 ### Stack decisions
 
@@ -142,42 +125,23 @@ implementation has not yet been confirmed as started.
 
 Use the following status values:
 
--   **Not started:** No implementation work has been verified.
--   **In progress:** Implementation is underway.
--   **Blocked:** Work cannot proceed due to a known dependency or issue.
--   **Implemented:** Code is present, but verification may still be
-    pending.
--   **Verified:** Acceptance criteria and relevant tests/manual checks
-    have passed.
--   **Deferred:** Intentionally moved outside the current MVP.
+- **Not started:** No implementation work has been verified.
+- **In progress:** Implementation is underway.
+- **Blocked:** Work cannot proceed due to a known dependency or issue.
+- **Implemented:** Code is present, but verification may still be pending.
+- **Verified:** Acceptance criteria and relevant tests/manual checks have passed.
+- **Deferred:** Intentionally moved outside the current MVP.
 
-  -----------------------------------------------------------------------
-  Feature                 Status                  Evidence / notes
-  ----------------------- ----------------------- -----------------------
-  Student profiles and    Not started             No implementation
-  document intelligence                           confirmed
-
-  Knowledge ingestion and Not started             No ingestion/retrieval
-  hybrid RAG                                      test confirmed
-
-  University matching     Not started             No seeded data or rule
-                                                  engine confirmed
-
-  Scholarship matching    Not started             No criteria evaluator
-                                                  confirmed
-
-  Financial intelligence  Not started             No lender/product
-                                                  comparison confirmed
-
-  LangGraph orchestration Not started             No executable graph
-                                                  confirmed
-
-  Counsellor dashboard    Not started             No frontend integration
-                                                  confirmed
-
-  Testing and delivery    Not started             No test results or
-                                                  final README confirmed
-  -----------------------------------------------------------------------
+| Feature | Status | Evidence / notes |
+|---|---|---|
+| Student profiles and document intelligence | Not started | Dedicated branch exists; feature work not yet confirmed |
+| Knowledge ingestion and hybrid RAG | Not started | No ingestion/retrieval implementation confirmed |
+| University matching | Not started | No seeded data or rule engine confirmed |
+| Scholarship matching | Not started | No criteria evaluator confirmed |
+| Financial intelligence | Not started | No lender/product comparison confirmed |
+| LangGraph orchestration | Not started | No executable graph confirmed |
+| Counsellor dashboard | Not started | No frontend integration confirmed |
+| Testing and delivery | In progress | Initial API tests pass; broader feature and integration testing remains |
 
 ------------------------------------------------------------------------
 
@@ -185,33 +149,46 @@ Use the following status values:
 
 ### Day 1 --- Foundation
 
-**Goal:** Verify the environment, create the repository, run
-infrastructure services, and start FastAPI.
+**Goal:** Verify the environment, create the repository, run infrastructure services, and establish a testable FastAPI and database foundation.
 
--   [ ] Verify Python 3.12+ and pip.
--   [ ] Verify Node.js and npm.
--   [ ] Verify Docker and Docker Compose.
--   [ ] Verify Git.
--   [ ] Verify Ollama.
--   [ ] Check NVIDIA GPU availability with `nvidia-smi`.
--   [ ] Create the project repository and initial folder structure.
--   [ ] Add `.gitignore` and `.env.example`.
--   [ ] Create Docker Compose configuration for PostgreSQL, Redis, and
-    Qdrant.
--   [ ] Start services and verify their health.
--   [ ] Create the FastAPI application and health endpoint.
--   [ ] Configure environment-based settings.
--   [ ] Configure SQLAlchemy async engine and database session.
--   [ ] Initialize Alembic.
--   [ ] Verify API documentation and database connectivity.
+-   [x] Verify Python installation and select Python 3.12.
+-   [x] Verify Node.js and npm.
+-   [x] Verify Git.
+-   [x] Verify Docker CLI and start Docker Desktop.
+-   [x] Check NVIDIA GPU availability with `nvidia-smi`.
+-   [ ] Install and verify Ollama.
+-   [x] Create the project repository and initial folder structure.
+-   [x] Add `.gitignore` and `.env.example`.
+-   [x] Create Docker Compose configuration for PostgreSQL, Redis, and Qdrant.
+-   [x] Start services and verify PostgreSQL and Redis; Qdrant container is running.
+-   [x] Create the FastAPI application and health endpoint.
+-   [ ] Configure and verify centralized application settings.
+-   [ ] Configure and verify SQLAlchemy async engine and database session.
+-   [x] Initialize Alembic async environment.
+-   [x] Verify API documentation and health endpoint manually.
+-   [x] Add initial health endpoint tests; 2 tests passed.
+-   [ ] Verify database readiness endpoint and Alembic connection against PostgreSQL.
+-   [x] Initialize Git and create baseline commit `a234924` on `main`.
+-   [x] Create `develop` branch.
+-   [x] Create `feature/01-student-document-processing` branch (reported by user).
 
-**Evidence to record** - \[ \] `docker compose ps` output reviewed. - \[
-\] Health endpoint returns the expected response. - \[ \] Database
-connection succeeds. - \[ \] Initial migration can be generated/applied.
+**Evidence recorded**
+
+- `pytest -v`: 2 passed, with pytest-asyncio and Starlette/httpx deprecation warnings.
+- Postman request to `GET /api/v1/health`: HTTP 200 with expected JSON response.
+- `docker compose ps`: `edufin-postgres`, `edufin-redis`, and `edufin-qdrant` started.
+- PostgreSQL: `pg_isready` returned `/run/postgresql:5432 - accepting connections`.
+- Redis: `redis-cli ping` returned `PONG`.
+- Git baseline: commit `a234924` (`Project Setup`); `develop` branch created.
+- Current branch reported: `feature/01-student-document-processing`.
 
 **Day 1 notes / blockers:**
 
-*Add commands, errors, fixes, decisions, and evidence here.*
+- Python 3.12.15 is installed via `uv`; project `.python-version` is pinned to `3.12`.
+- Ollama is not installed yet.
+- The first Docker command failed while Docker Desktop was starting; a subsequent command confirmed Docker server version `29.10.1`.
+- SQLAlchemy/Alembic shared foundation code has been provided, but implementation and verification have not yet been confirmed by the user.
+- Windows LF-to-CRLF Git warnings were informational; no commit failure occurred.
 
 ### Day 2 --- Document intelligence
 
@@ -386,6 +363,8 @@ concise.
 
   ------------------------------------------------------------------------------
 
+| 2026-12-19 | Day 1 - foundation | Environment, repository, API and local infrastructure setup | Python 3.12.15; FastAPI health endpoint returned HTTP 200; `pytest -v` reported 2 passed; PostgreSQL accepted connections; Redis returned `PONG`; Qdrant container started; baseline commit `a234924`; `develop` and Feature 1 branch created | Complete shared SQLAlchemy/settings/Alembic implementation and verify it; then begin Feature 1 end-to-end on its dedicated branch |
+
 ### Session entry template
 
 ``` text
@@ -437,6 +416,18 @@ unnecessary dependencies.
   2026-12-19        Eight-day MVP     Time constraint   Defer stretch and
                     scope adopted     of 2--3 hours/day enterprise
                                                         features
+
+  2026-12-19        Python 3.12       Stable project    `.python-version`
+                    selected          runtime baseline pins 3.12; global
+                                                        Python remains unchanged
+
+  2026-12-19        `requirements.txt` User-selected     Use `uv pip install`
+                    selected for       dependency        to install from the
+                    dependencies      workflow          requirements file
+
+  2026-12-19        Per-feature Git   End-to-end feature Dedicated feature
+                    branches          ownership         branch for each
+                                                        roadmap feature
   -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
@@ -490,21 +481,17 @@ hypothetical risks; keep those in the roadmap.
 
 ## 9. Current next action
 
-**Start Day 1 with environment verification.** Run the following in
-PowerShell and record the output in this tracker:
+**Current branch:** `feature/01-student-document-processing` (reported by user).
 
-``` powershell
-python --version
-pip --version
-node --version
-npm --version
-docker --version
-docker compose version
-git --version
-ollama --version
-nvidia-smi
-```
+The Feature 1 branch was created before the shared database foundation was completed. Since no Feature 1 implementation has started, return to `develop` now, finish and verify the shared foundation there, then recreate the Feature 1 branch from the updated `develop`:
 
-Do not mark an item complete merely because a command was attempted.
-Mark it complete after the output has been checked and the relevant
-service or capability works.
+1. Confirm the current Git branch and working-tree status.
+2. Switch back to `develop` (the feature branch is currently only a premature branch pointer; no feature code has been confirmed).
+3. Complete centralized Pydantic Settings configuration and verify `.env` loading from both project-root and backend working directories.
+4. Complete SQLAlchemy async engine/session setup and verify PostgreSQL connectivity.
+5. Configure and verify the Alembic async environment against `Base.metadata`.
+6. Run the health and readiness API tests, and add database integration coverage.
+7. Commit the shared foundation to `develop`; delete and recreate `feature/01-student-document-processing` from the updated `develop`.
+8. Begin Feature 1 end-to-end: student/document data model, migrations, safe upload, parsing, extraction, validation, API, frontend, tests, and documentation.
+
+Do not mark the shared database foundation or Feature 1 as complete until the implementation and verification evidence are recorded.
