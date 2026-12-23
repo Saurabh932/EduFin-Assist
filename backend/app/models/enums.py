@@ -1,3 +1,4 @@
+
 from enum import StrEnum
 
 
@@ -9,6 +10,7 @@ class DocumentStatus(StrEnum):
     REVIEW_REQUIRED = "review_required"
     APPROVED = "approved"
     REJECTED = "rejected"
+    CORRECTED = "corrected"
     FAILED = "failed"
 
 
@@ -30,13 +32,8 @@ class ReviewDecision(StrEnum):
     CORRECTED = "corrected"
 
 
-class DocumentStatus(StrEnum):
+class KnowledgeDocumentStatus(StrEnum):
     UPLOADED = "uploaded"
     PROCESSING = "processing"
-    PARSED = "parsed"
-    EXTRACTED = "extracted"
-    REVIEW_REQUIRED = "review_required"
-    APPROVED = "approved"
-    REJECTED = "rejected"
-    CORRECTED = "corrected"
+    INDEXED = "indexed"
     FAILED = "failed"

@@ -25,3 +25,7 @@ python-multipart
 pymupdf
 python-docx
 email-validator
+
+# RAG and vector search
+sentence-transformers
+qdrant-client

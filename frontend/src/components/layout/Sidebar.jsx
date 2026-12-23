@@ -1,17 +1,35 @@
+
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
   GraduationCap,
-  FileText,
   Settings,
-  Sparkles,
-  PanelLeftClose,
+  Database,
+  MessageSquareText,
 } from "lucide-react";
 
 const navigation = [
-  { name: "Overview", path: "/", icon: LayoutDashboard },
-  { name: "Students", path: "/students", icon: Users },
+  {
+    name: "Overview",
+    path: "/",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Students",
+    path: "/students",
+    icon: Users,
+  },
+  {
+    name: "Knowledge Base",
+    path: "/knowledge",
+    icon: Database,
+  },
+  {
+    name: "Knowledge Assistant",
+    path: "/knowledge/assistant",
+    icon: MessageSquareText,
+  },
 ];
 
 export default function Sidebar() {
@@ -26,7 +44,9 @@ export default function Sidebar() {
           <h1 className="text-lg font-bold tracking-tight text-slate-900">
             EduFin Assist
           </h1>
-          <p className="text-xs text-slate-500">Intelligence platform</p>
+          <p className="text-xs text-slate-500">
+            Intelligence platform
+          </p>
         </div>
       </div>
 
@@ -40,7 +60,7 @@ export default function Sidebar() {
             <NavLink
               key={path}
               to={path}
-              end={path === "/"}
+              end={path === "/" || path === "/knowledge"}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
                   isActive
@@ -61,12 +81,14 @@ export default function Sidebar() {
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
             CA
           </div>
+
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-800">
               Counsellor Account
             </p>
             <p className="text-xs text-slate-500">Workspace</p>
           </div>
+
           <Settings className="ml-auto text-slate-400" size={17} />
         </div>
       </div>

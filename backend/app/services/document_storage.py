@@ -17,15 +17,14 @@ ALLOWED_CONTENT_TYPES = {
 }
 
 
-def get_storage_directory() -> Path:
-    storage_path = Path(settings.storage_dir)
+def get_storage_directory(storage_dir: str | None = None) -> Path:
+    directory = Path(storage_dir or settings.storage_dir)
 
-    if not storage_path.is_absolute():
-        storage_path = PROJECT_ROOT / storage_path
+    if not directory.is_absolute():
+        directory = PROJECT_ROOT / directory
 
-    storage_path.mkdir(parents=True, exist_ok=True)
-
-    return storage_path.resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory.resolve()
 
 
 async def read_and_validate_upload(
@@ -98,13 +97,16 @@ async def read_and_validate_upload(
     return file_bytes, original_filename, sha256
 
 
-def save_document(file_bytes: bytes, extension: str) -> tuple[str, str]:
-    storage_directory = get_storage_directory()
+def save_document(
+    file_bytes: bytes,
+    extension: str,
+    storage_dir: str | None = None,
+) -> tuple[str, str]:
+    storage_directory = get_storage_directory(storage_dir)
 
     stored_filename = f"{uuid.uuid4().hex}{extension}"
     destination = (storage_directory / stored_filename).resolve()
 
-    # Defense in depth: generated paths must remain within storage.
     if destination.parent != storage_directory:
         raise ValueError("Invalid storage destination.")
 
@@ -113,11 +115,17 @@ def save_document(file_bytes: bytes, extension: str) -> tuple[str, str]:
     return stored_filename, str(destination)
 
 
-def delete_document_file(storage_path: str) -> None:
-    storage_directory = get_storage_directory()
+
+def delete_document_file(
+    storage_path: str,
+    storage_dir: str | None = None,
+) -> None:
+    storage_directory = get_storage_directory(storage_dir)
     path = Path(storage_path).resolve()
 
     if path.parent != storage_directory:
-        raise ValueError("Refusing to delete a file outside document storage.")
+        raise ValueError(
+            "Refusing to delete a file outside document storage."
+        )
 
     path.unlink(missing_ok=True)
