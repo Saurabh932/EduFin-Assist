@@ -46,6 +46,8 @@ from app.services.extraction_workflow import (
 )
 from app.services.ai_extraction import AIExtractionError
 
+from app.api.v1.knowledge import knowledge_router
+
 
 api_router = APIRouter()
 
@@ -524,3 +526,10 @@ async def review_document(
         comments=review.comments,
         corrected_data=review.corrected_data,
     )
+
+
+# --------------------------------------------------
+# KNOWLEDGE BASE / RAG ENDPOINTS
+# --------------------------------------------------
+
+api_router.include_router(knowledge_router)

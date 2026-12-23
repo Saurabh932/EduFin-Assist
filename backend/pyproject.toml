@@ -2,7 +2,9 @@
 name = "edufin-assist-backend"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "python-docx>=1.2.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

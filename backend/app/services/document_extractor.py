@@ -1,16 +1,68 @@
-import io
 from pathlib import Path
+from dataclasses import dataclass
+from typing import Any
 
-import fitz
+import pymupdf
 from docx import Document as DocxDocument
 
 from app.models.enums import DocumentType
 
 
+@dataclass(frozen=True)
+class ExtractedSection:
+    text: str
+    page_number: int | None
+    metadata: dict[str, Any]
+
+
+def extract_document_sections(
+    file_path: str,
+) -> list[ExtractedSection]:
+    extension = Path(file_path).suffix.lower()
+    sections: list[ExtractedSection] = []
+
+    if extension == ".pdf":
+        with pymupdf.open(file_path) as pdf:
+            for page_number, page in enumerate(pdf, start=1):
+                text = page.get_text("text").strip()
+
+                if text:
+                    sections.append(
+                        ExtractedSection(
+                            text=text,
+                            page_number=page_number,
+                            metadata={"content_type": "pdf"},
+                        )
+                    )
+
+    elif extension == ".docx":
+        text = extract_docx_text(file_path)
+
+        if text:
+            sections.append(
+                ExtractedSection(
+                    text=text,
+                    page_number=None,
+                    metadata={"content_type": "docx"},
+                )
+            )
+
+    else:
+        raise ValueError("Unsupported document format.")
+
+    if not sections:
+        raise ValueError(
+            "No readable text was found. "
+            "The document may be scanned or image-based."
+        )
+
+    return sections
+
+
 def extract_pdf_text(file_path: str) -> str:
     pages: list[str] = []
 
-    with fitz.open(file_path) as pdf:
+    with pymupdf.open(file_path) as pdf:
         for page in pdf:
             text = page.get_text("text")
             pages.append(text)
