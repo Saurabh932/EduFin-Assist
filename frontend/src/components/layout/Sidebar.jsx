@@ -7,6 +7,8 @@ import {
   Settings,
   Database,
   MessageSquareText,
+  Building2,
+  Target,
 } from "lucide-react";
 
 const navigation = [
@@ -14,6 +16,7 @@ const navigation = [
     name: "Overview",
     path: "/",
     icon: LayoutDashboard,
+    end: true,
   },
   {
     name: "Students",
@@ -21,9 +24,20 @@ const navigation = [
     icon: Users,
   },
   {
+    name: "Universities",
+    path: "/universities",
+    icon: Building2,
+  },
+  {
+    name: "Student Matching",
+    path: "/matching",
+    icon: Target,
+  },
+  {
     name: "Knowledge Base",
     path: "/knowledge",
     icon: Database,
+    end: true,
   },
   {
     name: "Knowledge Assistant",
@@ -56,11 +70,11 @@ export default function Sidebar() {
         </p>
 
         <nav className="space-y-1">
-          {navigation.map(({ name, path, icon: Icon }) => (
+          {navigation.map(({ name, path, icon: Icon, end }) => (
             <NavLink
               key={path}
               to={path}
-              end={path === "/" || path === "/knowledge"}
+              end={end}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
                   isActive

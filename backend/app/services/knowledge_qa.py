@@ -216,10 +216,6 @@ If the evidence is insufficient, return an empty citation_ids array.
             json_schema=RAG_JSON_SCHEMA,
         )
 
-        print("\n========== RAW OLLAMA RESPONSE ==========")
-        print(repr(raw_output))
-        print("=========================================\n")
-
         model_output = RAGModelOutput.model_validate_json(
             raw_output
         )

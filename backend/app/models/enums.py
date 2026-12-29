@@ -37,3 +37,32 @@ class KnowledgeDocumentStatus(StrEnum):
     PROCESSING = "processing"
     INDEXED = "indexed"
     FAILED = "failed"
+
+
+class AcademicSourceType(StrEnum):
+    MANUAL = "manual"
+    DOCUMENT = "document"
+
+
+class VerificationStatus(StrEnum):
+    UNVERIFIED = "unverified"
+    VERIFIED = "verified"
+
+
+class LanguageTestType(StrEnum):
+    IELTS = "ielts"
+    TOEFL = "toefl"
+    PTE = "pte"
+
+
+class LanguageScoreFormat(StrEnum):
+    IELTS_BAND = "ielts_band"
+    TOEFL_2026 = "toefl_2026"
+    TOEFL_LEGACY_120 = "toefl_legacy_120"
+    PTE_GSE = "pte_gse"
+
+class RequirementCategory(StrEnum):
+    ACADEMIC = "academic"
+    LANGUAGE = "language"
+    WORK_EXPERIENCE = "work_experience"
+    OTHER = "other"

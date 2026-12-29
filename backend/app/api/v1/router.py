@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.models.student import Student
 from app.models.document import Document
-from app.models.enums import DocumentStatus
+from app.models.enums import DocumentStatus, AcademicSourceType
 from app.schemas.student import (
     StudentCreate,
     StudentResponse,
@@ -29,7 +29,23 @@ from app.services.document_extractor import (
     extract_document_text,
     classify_document,
 )
+from app.schemas.academic_record import (
+    AcademicRecordCreate,
+    AcademicRecordResponse,
+)
+from app.schemas.language_test import (
+    LanguageTestCreate,
+    LanguageTestResponse,
+)
 
+from app.services.academic_record import (
+    create_academic_record,
+    list_academic_records,
+)
+from app.services.language_test import (
+    create_language_test,
+    list_language_tests,
+)
 from app.models.extraction import ExtractionResult
 from app.models.review import DocumentReview
 from app.models.enums import ReviewDecision
@@ -47,6 +63,9 @@ from app.services.extraction_workflow import (
 from app.services.ai_extraction import AIExtractionError
 
 from app.api.v1.knowledge import knowledge_router
+from app.api.v1.university_catalogue import university_catalogue_router
+from app.api.v1.eligibility import eligibility_router
+from app.api.v1.university_matching import matching_router
 
 
 api_router = APIRouter()
@@ -533,3 +552,84 @@ async def review_document(
 # --------------------------------------------------
 
 api_router.include_router(knowledge_router)
+api_router.include_router(university_catalogue_router)
+api_router.include_router(eligibility_router)
+api_router.include_router(matching_router)
+
+
+# --------------------------------------------------
+# STUDENT ACADEMIC & LANGUAGE RECORD ENDPOINTS
+# --------------------------------------------------
+
+@api_router.post(
+    "/students/{student_id}/academic-records",
+    response_model=AcademicRecordResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Student Records"],
+)
+async def create_student_academic_record(
+    student_id: uuid.UUID,
+    payload: AcademicRecordCreate,
+    source_type: AcademicSourceType = AcademicSourceType.MANUAL,
+    source_document_id: uuid.UUID | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    return await create_academic_record(
+        student_id=student_id,
+        payload=payload,
+        db=db,
+        source_type=source_type,
+        source_document_id=source_document_id,
+    )
+
+
+@api_router.get(
+    "/students/{student_id}/academic-records",
+    response_model=list[AcademicRecordResponse],
+    tags=["Student Records"],
+)
+async def get_student_academic_records(
+    student_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    return await list_academic_records(
+        student_id=student_id,
+        db=db,
+    )
+
+
+@api_router.post(
+    "/students/{student_id}/language-tests",
+    response_model=LanguageTestResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Student Records"],
+)
+async def create_student_language_test(
+    student_id: uuid.UUID,
+    payload: LanguageTestCreate,
+    source_type: AcademicSourceType = AcademicSourceType.MANUAL,
+    source_document_id: uuid.UUID | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    return await create_language_test(
+        student_id=student_id,
+        payload=payload,
+        db=db,
+        source_type=source_type,
+        source_document_id=source_document_id,
+    )
+
+
+@api_router.get(
+    "/students/{student_id}/language-tests",
+    response_model=list[LanguageTestResponse],
+    tags=["Student Records"],
+)
+async def get_student_language_tests(
+    student_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    return await list_language_tests(
+        student_id=student_id,
+        db=db,
+    )
