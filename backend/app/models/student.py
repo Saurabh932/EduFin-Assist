@@ -1,10 +1,8 @@
-from app.models.document import Document
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, func
+from sqlalchemy import DateTime, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Uuid
 
 from app.db.base import Base
 
@@ -46,6 +44,16 @@ class Student(Base):
     )
 
     documents: Mapped[list["Document"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+
+    academic_records: Mapped[list["StudentAcademicRecord"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+
+    language_tests: Mapped[list["StudentLanguageTest"]] = relationship(
         back_populates="student",
         cascade="all, delete-orphan",
     )

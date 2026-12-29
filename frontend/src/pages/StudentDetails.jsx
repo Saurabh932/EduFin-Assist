@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Eye,
   AlertCircle,
+  Target,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -210,6 +211,16 @@ export default function StudentDetails() {
               {student.id}
             </p>
           </div>
+
+          <button
+            onClick={() =>
+              navigate(`/matching?studentId=${studentId}`)
+            }
+            className="mt-6 flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <Target size={17} />
+            Find matching programmes
+          </button>
         </div>
 
         <div className="mt-7 grid gap-5 border-t border-slate-100 pt-6 sm:grid-cols-3">
