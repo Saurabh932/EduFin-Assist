@@ -1,4 +1,3 @@
-
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import AppLayout from "./components/layout/AppLayout";
@@ -11,6 +10,10 @@ import Universities from "./pages/Universities";
 import UniversityDetails from "./pages/UniversityDetails";
 import ProgrammeDetails from "./pages/ProgrammeDetails";
 import StudentMatches from "./pages/StudentMatches";
+
+import Scholarships from "./pages/Scholarships";
+import ScholarshipDetails from "./pages/ScholarshipDetails";
+import StudentScholarshipMatches from "./pages/StudentScholarshipMatches";
 
 export default function App() {
   return (
@@ -31,6 +34,16 @@ export default function App() {
           element={<ProgrammeDetails />}
         />
         <Route path="/matching" element={<StudentMatches />} />
+
+        <Route path="/scholarships" element={<Scholarships />} />
+        <Route
+          path="/scholarships/:scholarshipId"
+          element={<ScholarshipDetails />}
+        />
+        <Route
+          path="/scholarship-matching"
+          element={<StudentScholarshipMatches />}
+        />
 
         <Route path="/knowledge" element={<KnowledgeBase />} />
         <Route

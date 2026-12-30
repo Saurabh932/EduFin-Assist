@@ -33,7 +33,7 @@ export default function KnowledgeAssistant() {
 
   const queryMutation = useMutation({
     mutationFn: knowledgeService.askQuestion,
-    onSuccess: (response, variables) => {
+    onSuccess: (response) => {
       setMessages((previous) => [
         ...previous,
         {

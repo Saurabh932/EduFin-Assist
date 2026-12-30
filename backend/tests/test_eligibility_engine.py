@@ -147,7 +147,8 @@ def test_academic_requirement_does_not_convert_grading_scales():
 
     result = evaluate_academic_requirement(requirement, [record])
 
-    assert result.status == NOT_ELIGIBLE
+    assert result.status == NEEDS_REVIEW
+    assert "not automatically converted" in result.message
 
 
 def test_academic_requirement_can_pass_without_score_minimum():
@@ -180,6 +181,23 @@ def test_language_requirement_fails_when_section_score_is_too_low():
     result = evaluate_language_requirement(requirement, [record])
 
     assert result.status == NOT_ELIGIBLE
+    assert "writing" in result.message
+
+
+def test_language_requirement_needs_review_when_section_scores_missing():
+    requirement = make_language_requirement()
+    record = make_language_record(
+        overall_score=Decimal("8.0"),
+        listening_score=None,
+        reading_score=None,
+        writing_score=None,
+        speaking_score=None,
+    )
+
+    result = evaluate_language_requirement(requirement, [record])
+
+    assert result.status == NEEDS_REVIEW
+    assert "missing language score" in result.message.lower()
 
 
 def test_language_requirement_needs_review_for_unverified_test():

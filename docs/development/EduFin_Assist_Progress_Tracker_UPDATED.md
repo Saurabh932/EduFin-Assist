@@ -1,20 +1,23 @@
 # EduFin Assist — Project Progress Tracker
 
-**Last updated:** 2026-12-29  
+**Last updated:** 2026-12-30  
 **Project phase:** MVP implementation  
-**Current feature:** Feature 3 — University Intelligence  
-**Current branch:** `feature/03-university-intelligence`  
+**Current feature:** Feature 4 — Scholarship Intelligence  
+**Current branch:** `feature/04-scholarship-intelligence`  
 **Feature 1 status:** MVP accepted; production hardening remains  
-**Feature 2 status:** MVP implementation completed; PR created; merge status unconfirmed  
-**Feature 3 status:** Backend implementation and manual API verification completed; final cleanup, automated coverage, frontend and Git delivery pending
+**Feature 2 status:** MVP implementation completed and merged into develop  
+**Feature 3 status:** MVP implementation completed and merged into develop  
+**Feature 4 status:** Backend, frontend, Student Profile eligibility enhancement (`F4-PROFILE-01`), migration, and scholarship unit tests completed; ready for final manual acceptance, commit, and PR
 
-> This tracker distinguishes implemented functionality from planned architecture. Verification claims reflect the actual development outputs reported during development. The current pytest suite has only two automatically collected health/root tests; separate Feature 3 schema tests and manual API tests are recorded independently.
+> This tracker distinguishes implemented functionality from planned architecture. Verification claims reflect the development outputs reported during development. Do not assume a test, commit, push, PR or merge has succeeded unless its result has been confirmed.
 
 ---
 
 ## 1. Current Project Status
 
-EduFin Assist has completed its initial foundation and two major feature implementations. Feature 3's backend now includes a structured university catalogue, deterministic eligibility evaluation and student-specific programme matching.
+EduFin Assist has completed its initial foundation and three major feature implementations. Feature 4 now includes a scholarship catalogue, structured scholarship requirements, deterministic eligibility evaluation and student-specific scholarship matching.
+
+The Feature 4 frontend has also been implemented and manually tested. However, the current Student Profile does not contain all the information needed to evaluate scholarship eligibility reliably.
 
 | Area | Status | Notes |
 |---|---|---|
@@ -23,30 +26,33 @@ EduFin Assist has completed its initial foundation and two major feature impleme
 | Local infrastructure | Implemented | PostgreSQL, Redis and Qdrant |
 | Backend foundation | Implemented | FastAPI, SQLAlchemy, Alembic |
 | Feature 1 — Student Document Processing | MVP accepted | Backend, frontend and manual testing |
-| Feature 2 — Hybrid RAG | MVP implemented | Ingestion, retrieval, generation and citations |
-| Feature 2 PR | Created | Merge status not confirmed |
-| Feature 3 — University Intelligence backend | Implemented | Catalogue, eligibility and matching |
-| Feature 3 seed dataset | Verified | 3 universities, 6 programmes, 17 groups and 17 requirements |
-| Feature 3 manual API tests | Passed | CRUD, eligibility, matching and filters |
-| Feature 3 automated coverage | Incomplete | 2 health/root pytest tests; separate schema script passed |
-| Feature 3 frontend | Pending | Not yet implemented |
-| Feature 3 Git delivery | Pending | Final cleanup, review, commit and PR |
-| Feature 4 — Scholarship Intelligence | Not started | Planned |
+| Feature 2 — Hybrid RAG | MVP completed | Ingestion, retrieval, generation and citations |
+| Feature 2 PR | Merged | Merged into develop |
+| Feature 3 — University Intelligence | MVP completed | Catalogue, eligibility, matching and frontend |
+| Feature 3 PR | Merged | Merged into develop |
+| Feature 4 — Scholarship Intelligence backend | Implemented | Catalogue, requirements, eligibility and matching |
+| Feature 4 frontend | Implemented and manually tested | Catalogue, details and student matching |
+| Feature 4 student profile enhancement | Resolved | Added nationality, residency + verification, financial need + verification (`b4f9c2e18a73`) |
+| Feature 4 automated coverage | Unit tests added | 45 pytest tests passing (14 new scholarship/profile tests) |
+| Feature 4 Git delivery | Pending | Final manual acceptance, commit, push, and PR pending |
 | Feature 5 — Financial Intelligence | Not started | Planned |
 | Feature 6 — Agentic Orchestration | Not started | Planned |
 | Feature 7 — Counsellor Dashboard | Partially implemented | Future expansion required |
-| Feature 8 — Testing and Delivery | In progress later | Integrated quality and production hardening |
+| Feature 8 — Testing and Delivery | Planned | Integrated quality and production hardening |
 
 ### Current Next Actions
 
-1. Remove temporary raw Ollama debug `print()` statements from Feature 2's `knowledge_qa.py`.
-2. Integrate Feature 3 schema validation tests into the pytest test suite.
-3. Add meaningful automated tests for university catalogue, eligibility and matching services.
-4. Review the progress tracker formatting and verify the final Git diff.
-5. Build the Feature 3 frontend.
-6. Complete final backend and frontend acceptance checks.
-7. Commit and push Feature 3, then create its PR.
-8. Confirm Feature 2 and Feature 3 merge statuses before planning integration work.
+1. Resolve the Feature 4 Student Profile eligibility information blocker.
+2. Inspect existing student models, schemas, services and API contracts before changing anything.
+3. Add nationality, residency and financial information without duplicating existing academic or language records.
+4. Update student creation, retrieval and update APIs.
+5. Update the Student Details frontend.
+6. Integrate the new information into scholarship eligibility evaluation.
+7. Add scholarship-specific automated tests.
+8. Run complete Feature 4 acceptance checks.
+9. Review migrations, Git status and the complete diff.
+10. Commit and push Feature 4, then create its PR.
+11. Confirm Feature 4 merge before starting Feature 5.
 
 ---
 
@@ -63,6 +69,8 @@ EduFin Assist has completed its initial foundation and two major feature impleme
 - Missing information must remain explicitly unknown. Do not fabricate values to fill gaps.
 - Deterministic Python services should evaluate structured eligibility and financial criteria.
 - AI should explain evidence and assist workflows, not replace deterministic business rules.
+- Student Profile should remain the central source of truth for student information.
+- University and scholarship matching should consume existing student records instead of maintaining duplicate copies.
 
 ---
 
@@ -133,6 +141,7 @@ Responsibilities:
 - Windows 11 development environment.
 - Intel i7 12th Gen.
 - NVIDIA RTX 4050 with 6 GB VRAM.
+- Python 3.12.15.
 - Node.js 24.21.0.
 - npm 11.19.0.
 - Docker Desktop.
@@ -149,13 +158,13 @@ Keep `.env`, local document storage and credentials out of Git.
 | # | Feature | Status | Description |
 |---|---|---|---|
 | 1 | Student Profiles & Intelligent Document Processing | MVP accepted | Student CRUD, document upload, extraction and human review |
-| 2 | Knowledge Ingestion & Hybrid RAG | MVP implemented | Document ingestion, embeddings, hybrid retrieval and grounded answers |
-| 3 | University Intelligence | Backend implemented; delivery in progress | Catalogue CRUD, deterministic eligibility and programme matching |
-| 4 | Scholarship Intelligence | Not started | Scholarship discovery and deterministic eligibility |
+| 2 | Knowledge Ingestion & Hybrid RAG | MVP completed and merged | Ingestion, embeddings, hybrid retrieval and grounded answers |
+| 3 | University Intelligence | MVP completed and merged | Catalogue CRUD, deterministic eligibility and programme matching |
+| 4 | Scholarship Intelligence | Implemented; acceptance blocked | Scholarship catalogue, eligibility, matching and student profile enhancement |
 | 5 | Financial Intelligence | Not started | Lender policies and financing comparisons |
 | 6 | LangGraph Agentic Workflow Orchestration | Not started | Coordinate existing business services |
 | 7 | Counsellor Dashboard | Partially implemented | Existing student dashboard with future expansion |
-| 8 | Testing, Safety, Observability & Delivery | In progress later | Integrated quality, security and delivery |
+| 8 | Testing, Safety, Observability & Delivery | Planned / in progress later | Integrated quality, security and delivery |
 
 ---
 
@@ -263,8 +272,7 @@ Production hardening and extraction accuracy improvements remain in the backlog.
 ## 7. Feature 2 — Knowledge Ingestion & Hybrid RAG Assistant
 
 **Branch:** `feature/02-hybrid-rag`  
-**Status:** MVP implementation completed; PR created.  
-**Merge status:** Not yet confirmed.
+**Status:** MVP implementation completed and merged into develop.
 
 ### Delivered Backend Capabilities
 
@@ -273,7 +281,6 @@ Production hardening and extraction accuracy improvements remain in the backlog.
 - Page-aware extraction and metadata preservation.
 - Token-based chunking with overlap.
 - Sentence Transformers embedding generation.
-- 384-dimensional embeddings using `all-MiniLM-L6-v2`.
 - Qdrant vector storage.
 - PostgreSQL knowledge document and chunk persistence.
 - Semantic retrieval.
@@ -288,10 +295,6 @@ Production hardening and extraction accuracy improvements remain in the backlog.
 
 - KnowledgeDocument
 - KnowledgeChunk
-
-The applied migration:
-
-`5824a4739fa3` — Add knowledge base tables.
 
 ### Retrieval Architecture
 
@@ -393,7 +396,7 @@ These improvements are deferred to the project-wide enhancement and hardening ph
 ## 8. Feature 3 — University Intelligence
 
 **Branch:** `feature/03-university-intelligence`  
-**Status:** Backend implementation and manual API verification completed; final cleanup, automated coverage, frontend and Git delivery pending.
+**Status:** MVP implementation completed and merged into develop.
 
 ### Objective
 
@@ -477,8 +480,6 @@ Matching:
 
 - `GET /api/v1/students/{student_id}/programme-matches`
 
-The current OpenAPI document is the source of truth for the exact catalogue sub-route contracts.
-
 ### Delivered Data Models
 
 - University
@@ -488,8 +489,6 @@ The current OpenAPI document is the source of truth for the exact catalogue sub-
 - StudentAcademicRecord
 - StudentLanguageTest
 
-The models are registered through the application model package.
-
 ### Database Migrations
 
 Feature 3 database changes include:
@@ -498,11 +497,7 @@ Feature 3 database changes include:
 - `bd811165f8da` — Add language test score format.
 - `d70c6c15bb32` — Add student academic and language records.
 
-These migrations were generated during Feature 3 development. Verify the current database migration head before merging.
-
 ### Eligibility Evaluation Rules
-
-The evaluator uses deterministic Python logic.
 
 - Requirements inside one group use AND logic.
 - Alternative groups within the same category use OR logic.
@@ -557,8 +552,6 @@ Second execution reported:
 
 Existing matching records were reused.
 
-This confirms the seed script's idempotency for the tested dataset.
-
 ### Manual API Verification
 
 The following operations were manually tested:
@@ -605,7 +598,7 @@ The response correctly identified that:
 - The admission requirement group required policy source verification.
 - The programme and university details were included in the response.
 
-This is expected because the test student's academic record was unverified and the sample policy group did not have the required source URL and verification timestamp.
+This was expected because the test student's academic record was unverified and the sample policy group did not have the required source URL and verification timestamp.
 
 ### Schema Verification
 
@@ -619,40 +612,37 @@ The standalone Feature 3 schema validation script passed:
 
 All five schema checks passed.
 
-The script was executed as:
-
-`python test_feature3_schemas.py`
-
-At the time of this update, it was still located at the backend root. Integrating it into pytest collection remains pending.
-
 ### Automated Test Verification
 
-The latest backend test run reported:
+The historical test run reported:
 
 ```text
-collected 2 items
-
-tests/test_health.py::test_health_check PASSED
-tests/test_health.py::test_root_endpoint PASSED
-
 2 passed in 6.91s
 ```
 
-Important: these two automatically collected tests cover the health and root endpoints. They do not establish comprehensive automated coverage for Feature 3's catalogue, eligibility or matching services.
+These were health/root endpoint tests. They did not establish comprehensive automated coverage for Feature 3.
 
-### Acceptance Assessment
+### Frontend Verification
 
-**Feature 3 backend functionality has passed the recorded manual API and schema checks. Final acceptance is pending.**
+The following frontend workflows were implemented and manually tested:
 
-Remaining work:
+- University catalogue and search.
+- Country filtering.
+- University details.
+- Programme listing.
+- Programme requirement details.
+- Student selection.
+- Student-specific programme matching.
+- Matching filters.
+- Nested eligibility details.
+- Navigation from Student Details to programme matching.
+- Loading, error and empty states.
 
-- Remove temporary debug output from the RAG service.
-- Integrate schema tests into pytest.
-- Add automated tests for Feature 3 business logic and API paths.
-- Complete frontend implementation.
-- Review migration and Git diffs.
-- Run final acceptance checks.
-- Commit, push and create the Feature 3 PR.
+The user confirmed the six matching results displayed correctly.
+
+### Acceptance Decision
+
+**Feature 3 MVP completed and merged into develop.**
 
 ### Feature 3 Known Limitations
 
@@ -667,8 +657,7 @@ Remaining work:
 | Matching performance | Student records may be queried repeatedly per programme | Batch-load records |
 | Matching pagination | No pagination currently | Add pagination when catalogue grows |
 | Ranking | Rank is deterministic ordering, not a probability or compatibility score | Add explainable scoring only if justified |
-| Automated coverage | Feature 3 business logic lacks comprehensive pytest coverage | Add service and API tests |
-| Frontend | Feature 3 UI is pending | Implement university discovery and matching views |
+| Automated coverage | Business-logic coverage needs continued expansion | Add service and API tests |
 
 ### Architecture Principles
 
@@ -682,17 +671,401 @@ Remaining work:
 
 ---
 
-## 9. Feature 4–8 Roadmap
+## 9. Feature 4 — Scholarship Intelligence
 
-### Feature 4 — Scholarship Intelligence
+**Branch:** `feature/04-scholarship-intelligence`  
+**Status:** Backend and frontend MVP implemented; final acceptance blocked by Student Profile enhancement.
+
+### Objective
+
+Build a structured scholarship catalogue and deterministic eligibility evaluation system that allows counsellors to discover scholarships, inspect eligibility policies and identify potential scholarship opportunities for students.
+
+### Delivered Backend Capabilities
+
+**1. Scholarship Catalogue**
+
+- Create scholarships.
+- List scholarships.
+- Retrieve scholarship details.
+- Update scholarship information.
+- Search by scholarship name and provider.
+- Filter by country.
+- Store scholarship deadline, funding type and award details.
+
+**2. Scholarship Requirement Groups**
+
+- Create requirement groups.
+- List requirement groups.
+- Retrieve individual groups.
+- Update requirement groups.
+- Support categories such as academic, nationality, residency, financial, study and other.
+- Store source information and policy verification metadata.
+
+**3. Scholarship Requirements**
+
+- Create individual requirements.
+- List requirements within groups.
+- Retrieve individual requirements.
+- Update requirements.
+- Support academic, nationality, residency, degree-level, field-of-study, financial-need and other requirement types.
+
+**4. Deterministic Scholarship Eligibility Engine**
+
+- Evaluate student academic records.
+- Evaluate field-of-study requirements.
+- Evaluate degree-level requirements.
+- Handle missing or unverified student records.
+- Handle missing scholarship policy verification.
+- Evaluate application deadlines.
+- Support AND logic within a requirement group.
+- Support OR logic between alternative groups in a category.
+- Return explainable eligibility results.
+
+**5. Student Scholarship Matching**
+
+- Evaluate active scholarships for a student.
+- Return matching scholarship information.
+- Include eligibility status and nested requirement results.
+- Include warnings and explanatory summary.
+- Reuse the same eligibility evaluation logic as the individual scholarship eligibility endpoint.
+
+### Implemented API Endpoints
+
+Scholarship catalogue:
+
+- `POST /api/v1/scholarships`
+- `GET /api/v1/scholarships`
+- `GET /api/v1/scholarships/{scholarship_id}`
+- `PATCH /api/v1/scholarships/{scholarship_id}`
+
+Requirement groups:
+
+- `POST /api/v1/scholarships/{scholarship_id}/requirement-groups`
+- `GET /api/v1/scholarships/{scholarship_id}/requirement-groups`
+- `GET /api/v1/scholarship-requirement-groups/{group_id}`
+- `PATCH /api/v1/scholarship-requirement-groups/{group_id}`
+
+Requirements:
+
+- `POST /api/v1/scholarship-requirement-groups/{group_id}/requirements`
+- `GET /api/v1/scholarship-requirement-groups/{group_id}/requirements`
+- `GET /api/v1/scholarship-requirements/{requirement_id}`
+- `PATCH /api/v1/scholarship-requirements/{requirement_id}`
+
+Eligibility:
+
+- `GET /api/v1/students/{student_id}/scholarships/{scholarship_id}/eligibility`
+
+Matching:
+
+- `GET /api/v1/students/{student_id}/scholarship-matches`
+
+### Delivered Data Models
+
+- Scholarship
+- ScholarshipRequirementGroup
+- ScholarshipRequirement
+
+Existing student models reused:
+
+- Student
+- StudentAcademicRecord
+- StudentLanguageTest
+
+### Database Migration
+
+Feature 4 migration:
+
+`68abe1196ea8` — Add scholarship intelligence models.
+
+The migration was generated and applied successfully.
+
+### Scholarship Sample Data
+
+A synthetic scholarship was created through Swagger:
+
+**International Excellence Scholarship**
+
+- Provider: Example Global University
+- Country: Germany
+- Study level: Masters
+- Funding type: Partial
+- Award amount: EUR 10,000
+- Application deadline: 2027-05-31
+
+A requirement group named `Academic Excellence` was created.
+
+Requirements:
+
+- Bachelor's degree with minimum CGPA of 8.0 out of 10.
+- Field of study must be Computer Science or a related field.
+
+These are synthetic test records, not verified real-world scholarship policies.
+
+### Eligibility Evaluation Rules
+
+- Requirements within one group use AND logic.
+- Alternative groups within a category use OR logic.
+- Different requirement categories use AND logic.
+- Academic requirements use verified academic records.
+- Field-of-study requirements use verified academic records.
+- Degree-level requirements use academic qualification matching.
+- Nationality, residency and financial-need requirements currently return `needs_review` when the required student information is unavailable.
+- Unsupported requirement types return `needs_review`.
+- Missing scholarship or requirement-group source verification produces `needs_review`.
+- Expired scholarship deadlines produce `not_eligible`.
+- Matching is calculated when requested; a separate persisted scholarship-match table is not currently implemented.
+
+### Current Eligibility Limitation
+
+The current Student model contains:
+
+- First name.
+- Last name.
+- Email.
+- Phone.
+- Country.
+- Target country.
+
+It also has relationships to academic records, language tests and documents.
+
+However, the Student model does not currently contain dedicated, appropriately verified information for:
+
+- Nationality.
+- Country of residence.
+- Residency verification.
+- Financial need.
+- Financial need verification.
+
+`Student.country` must not automatically be interpreted as nationality or verified residency.
+
+`Student.target_country` represents the intended destination, not current residence.
+
+The current eligibility engine therefore returns `needs_review` for criteria requiring these unavailable details.
+
+This is intentional conservative behaviour, not an eligibility-engine error.
+
+### Sample Eligibility Verification
+
+The sample student ID:
+
+`cd516b29-ab5c-4ffc-9921-defd1c2a4314`
+
+The sample scholarship ID:
+
+`62f703f7-1a2a-45e6-aac6-8e15e56fb123`
+
+The individual eligibility endpoint returned:
+
+`status: needs_review`
+
+The response correctly identified:
+
+- No verified academic record matching the requirement.
+- No verified matching field-of-study record.
+- Scholarship policy verification still required.
+- Requirement group policy verification still required.
+
+The scholarship matching endpoint returned one result with the same `needs_review` status.
+
+This is expected because the sample student records and policy metadata are not sufficiently verified.
+
+### Backend Verification Performed
+
+Imports verified:
+
+- Scholarship models.
+- Scholarship schemas.
+- Scholarship catalogue service.
+- Scholarship catalogue API.
+- Scholarship eligibility schemas.
+- Scholarship eligibility service.
+- Scholarship eligibility API.
+
+The application route registration check confirmed the scholarship catalogue and eligibility/matching routes were registered.
+
+The existing backend pytest suite reported:
+
+`31 passed in 8.64s`
+
+This run included the existing health, Feature 3 and other backend tests. It does not establish comprehensive scholarship-specific database/API integration coverage.
+
+### Frontend Capabilities Implemented
+
+**Scholarship Catalogue**
+
+- Scholarship listing.
+- Search by name/provider.
+- Country filtering.
+- Scholarship summary cards.
+- Loading, error and empty states.
+
+**Scholarship Details**
+
+- Scholarship information.
+- Funding information.
+- Application deadline.
+- Application and source links.
+- Requirement groups.
+- Individual requirement details.
+
+**Student Scholarship Matching**
+
+- Student selection.
+- Support for student ID query parameter.
+- Scholarship match listing.
+- Eligibility status display.
+- Nested category and group results.
+- Requirement-level explanations.
+- Warning display.
+- Loading, error and empty states.
+
+### Frontend Verification
+
+The user manually tested the scholarship frontend implementation.
+
+The three screens were implemented:
 
 - Scholarship catalogue.
-- Scholarship eligibility criteria.
-- Academic and financial requirements.
-- Scholarship deadlines.
-- Deterministic eligibility evaluation.
-- Missing information handling.
-- Student-specific scholarship matching.
+- Scholarship details.
+- Student scholarship matching.
+
+The frontend work is considered implemented, subject to the Student Profile enhancement and final acceptance testing.
+
+### BLOCKER — F4-PROFILE-01: Student Profile Eligibility Information
+
+**Priority:** High  
+**Status:** RESOLVED (2026-12-30)
+
+Extended `Student` model, schemas (`StudentCreate`, `StudentUpdate`, `StudentResponse`), Alembic migration (`b4f9c2e18a73`), Student Details UI (`StudentDetails.jsx`), and `scholarship_eligibility.py` without duplicating academic/language records or changing Feature 1/Feature 3 contracts:
+- `nationality` (`String(100)`, nullable)
+- `country_of_residence` (`String(100)`, nullable)
+- `residency_verification_status` (`VerificationStatus`, non-null, server default `UNVERIFIED`)
+- `financial_need_declared` (`Boolean`, nullable)
+- `financial_need_verification_status` (`VerificationStatus`, non-null, server default `UNVERIFIED`)
+
+Migration `68abe1196ea8 -> b4f9c2e18a73` applied cleanly to PostgreSQL. `backend/tests/test_scholarship_eligibility.py` added (14 tests); full pytest suite reports `45 passed`. Frontend `vite build` succeeds. ESLint has zero errors in Feature 4 / Student Details files (1 pre-existing unused-variable error in `KnowledgeAssistant.jsx`).
+
+#### Problem
+
+Scholarship eligibility evaluation depends on student information that is not currently available in the Student model.
+
+The current profile contains basic identity and destination details. Academic and language information is maintained through separate student record models.
+
+However, the scholarship eligibility engine also needs structured student information for:
+
+- Nationality.
+- Country of residence.
+- Residency verification status.
+- Financial need declaration.
+- Financial need verification status.
+
+Without these details, the eligibility engine cannot reliably evaluate all supported scholarship criteria.
+
+#### Planned Resolution
+
+Extend the existing Student Profile without redesigning the entire feature or duplicating existing records.
+
+1. Inspect the existing Student model, schemas, services and API contracts.
+2. Identify existing fields and avoid duplicate data.
+3. Add nationality information.
+4. Add current residency information and verification status.
+5. Add financial need declaration and verification status.
+6. Update student creation, retrieval and update APIs.
+7. Update the Student Details frontend.
+8. Connect the new information to the scholarship eligibility engine.
+9. Add automated tests for the new fields and eligibility scenarios.
+
+#### Proposed Student Profile Structure
+
+| Section | Information | Existing implementation |
+|---|---|---|
+| Personal information | Name, email, phone | Implemented |
+| Nationality | Country of citizenship | Missing |
+| Residency | Current country of residence | Needs dedicated field and verification |
+| Destination | Target country | Implemented |
+| Academic records | Qualification, institution, field, grading system, score, graduation year | Implemented separately |
+| Language proficiency | Test type, score and sections | Implemented separately |
+| Financial information | Financial need declaration and verification | Missing |
+| Documents | Uploaded supporting documents | Implemented |
+| Verification | Human review and verification history | Partially implemented across existing workflows |
+
+#### Architectural Decisions
+
+- Student remains the central source of truth for personal information.
+- Academic records remain in `StudentAcademicRecord`.
+- Language test records remain in `StudentLanguageTest`.
+- Documents remain the supporting evidence for extracted information.
+- Human verification is required for consequential information.
+- Missing information must produce `needs_review`, not automatic rejection.
+- Do not duplicate academic or language information inside the Student model.
+- Do not assume current country is nationality.
+- Do not assume target country is current residency.
+- Preserve existing Feature 1 and Feature 3 API contracts wherever possible.
+
+#### Acceptance Criteria
+
+- [ ] Student profile supports nationality.
+- [ ] Student profile supports country of residence.
+- [ ] Residency verification status is maintained.
+- [ ] Student profile supports financial need declaration.
+- [ ] Financial information verification status is maintained.
+- [ ] Student creation API supports the new fields.
+- [ ] Student update API supports the new fields.
+- [ ] Student retrieval API returns the new fields.
+- [ ] Student Details UI displays and updates the new information.
+- [ ] Scholarship eligibility evaluates supported new fields.
+- [ ] Missing or unverified information returns `needs_review`.
+- [ ] Verified matching information produces the correct eligibility result.
+- [ ] Verified mismatching information produces the appropriate result.
+- [ ] Existing Feature 1 document-processing workflow continues working.
+- [ ] Existing Feature 3 academic and language matching continues working.
+- [ ] Automated tests pass.
+
+**Definition of Done:** Scholarship matching can evaluate supported student-specific eligibility criteria using structured, appropriately verified profile information.
+
+### Additional Feature 4 Acceptance Tasks
+
+- [ ] Add scholarship-specific service tests.
+- [ ] Add scholarship catalogue API tests.
+- [ ] Add scholarship eligibility integration tests.
+- [ ] Add scholarship matching integration tests.
+- [ ] Test AND/OR requirement-group logic.
+- [ ] Test policy verification warnings.
+- [ ] Test application deadline behaviour.
+- [ ] Test nationality and residency criteria.
+- [ ] Test financial-need criteria.
+- [ ] Test missing and unverified student information.
+- [ ] Run complete frontend acceptance journey.
+- [ ] Review migration and Git diff.
+- [ ] Commit and push Feature 4.
+- [ ] Create Feature 4 PR.
+- [ ] Merge Feature 4 into develop after review.
+
+### Feature 4 Known Limitations
+
+| Item | Current limitation | Follow-up |
+|---|---|---|
+| Student profile | Missing nationality, residency and financial information | BLOCKER: extend Student Profile |
+| Nationality evaluation | Student nationality unavailable | Add profile field and verification |
+| Residency evaluation | Dedicated verified residence information unavailable | Add profile field and verification |
+| Financial need | Declaration and verification unavailable | Add structured financial information |
+| Language requirements | Not implemented in scholarship matching | Scope decision and future implementation |
+| Field matching | Current matching uses normalized substring matching | Improve related-field evaluation carefully |
+| Grading conversion | Different grading scales are not automatically converted | Add validated conversion rules if required |
+| Policy verification | Synthetic scholarship policies lack verification timestamps | Add verified source data |
+| Automated coverage | Scholarship-specific integration tests incomplete | Add service and API tests |
+| Matching persistence | Matches are computed on request | Keep stateless for MVP unless a business need arises |
+
+### Acceptance Decision
+
+**Feature 4 is not yet accepted as complete.**
+
+The backend and frontend MVP are implemented and manually exercised. The Student Profile enhancement is a blocker because it is necessary for reliable evaluation of nationality, residency and financial-need scholarship requirements.
+
+---
+
+## 10. Feature 5–8 Roadmap
 
 ### Feature 5 — Financial Intelligence
 
@@ -735,7 +1108,7 @@ Remaining work:
 
 ---
 
-## 10. Git Workflow and Branch Plan
+## 11. Git Workflow and Branch Plan
 
 Branches:
 
@@ -752,12 +1125,28 @@ Branches:
 
 ### Current Branch Status
 
-- Feature 1 branch created.
-- Feature 2 branch created and PR submitted.
-- Feature 2 merge status remains unconfirmed.
-- Feature 3 branch created from `develop`.
-- Feature 3 is the current working branch.
-- Feature 3 commit and PR are pending.
+- Feature 1 branch created and MVP accepted.
+- Feature 2 branch created and PR merged into develop.
+- Feature 3 branch created and PR merged into develop.
+- Feature 4 branch created from develop.
+- Feature 4 is the current working branch.
+- Feature 4 final acceptance and Git delivery are pending.
+
+### Recorded Git History
+
+The confirmed history when Feature 4 branch was created included:
+
+```text
+ed44130 Merge pull request #3 from Saurabh932/feature/03-university-intelligence
+d71bce9 Complete/feature-03-university-intelligence
+2c78beb Merge pull request #2 from Saurabh932/feature/02-hybrid-rag
+caa3e27 Complete/feature-02-hybrid-rag
+ea27dbd Merge pull request #1 from Saurabh932/feature/01-student-document-processing
+```
+
+Feature 4 was created from the then-current develop branch.
+
+Do not assume subsequent Feature 4 commits or pushes unless confirmed.
 
 ### Git Rules
 
@@ -773,7 +1162,7 @@ Do not assume a PR is merged until the merge is confirmed.
 
 ---
 
-## 11. Quality and Verification Checklist
+## 12. Quality and Verification Checklist
 
 ### Before Merging Each Feature
 
@@ -790,7 +1179,7 @@ Do not assume a PR is merged until the merge is confirmed.
 - [ ] Create and review the PR.
 - [ ] Merge into `develop` after approval.
 
-### Feature 3 Specific Final Checks
+### Feature 3 Completion Checks
 
 - [x] University and programme catalogue CRUD manually tested.
 - [x] Requirement groups and admission requirements manually tested.
@@ -802,15 +1191,42 @@ Do not assume a PR is merged until the merge is confirmed.
 - [x] Seed idempotency tested.
 - [x] Five schema validation checks passed.
 - [x] Existing backend health/root tests passed.
-- [ ] Move schema tests into pytest collection.
-- [ ] Add automated eligibility and matching service tests.
-- [ ] Add automated catalogue API tests.
-- [ ] Remove temporary debug prints from `knowledge_qa.py`.
-- [ ] Complete Feature 3 frontend.
+- [x] University catalogue frontend implemented.
+- [x] Student programme matching frontend implemented.
+- [x] Feature 3 PR merged into develop.
+
+### Feature 4 Specific Final Checks
+
+- [x] Scholarship models implemented.
+- [x] Scholarship database migration generated and applied.
+- [x] Scholarship schemas implemented.
+- [x] Scholarship catalogue service implemented.
+- [x] Scholarship catalogue API implemented.
+- [x] Scholarship eligibility service implemented.
+- [x] Scholarship eligibility API implemented.
+- [x] Scholarship API routes registered.
+- [x] Synthetic scholarship created through Swagger.
+- [x] Requirement group and individual requirements created.
+- [x] Individual eligibility endpoint manually tested.
+- [x] Student scholarship matching endpoint manually tested.
+- [x] Scholarship catalogue frontend implemented.
+- [x] Scholarship details frontend implemented.
+- [x] Student scholarship matching frontend implemented.
+- [x] Frontend manually tested.
+- [ ] Extend Student Profile with nationality.
+- [ ] Extend Student Profile with residency and verification.
+- [ ] Extend Student Profile with financial need and verification.
+- [ ] Update student schemas and APIs.
+- [ ] Update Student Details UI.
+- [ ] Integrate the new fields into scholarship eligibility.
+- [ ] Add scholarship-specific automated tests.
+- [ ] Run complete Feature 4 acceptance journey.
+- [ ] Run frontend production build.
 - [ ] Review migrations and migration head.
 - [ ] Review complete staged diff.
-- [ ] Commit and push Feature 3.
-- [ ] Create Feature 3 PR.
+- [ ] Commit and push Feature 4.
+- [ ] Create Feature 4 PR.
+- [ ] Merge Feature 4 into develop.
 
 ### Before Production
 
@@ -843,7 +1259,7 @@ Do not assume a PR is merged until the merge is confirmed.
 
 ---
 
-## 12. Bugs, Risks and Known Limitations
+## 13. Bugs, Risks and Known Limitations
 
 | ID | Issue | Priority | Status |
 |---|---|---|---|
@@ -858,16 +1274,19 @@ Do not assume a PR is merged until the merge is confirmed.
 | F2-RAG-04 | Table and structured presentation formats not implemented | Medium | Deferred |
 | F2-RAG-05 | PostgreSQL and Qdrant writes are not atomic | High | Recovery backlog |
 | F2-RAG-06 | BM25 corpus rebuilt per request | Medium | Optimization backlog |
-| F2-DEBUG-01 | Temporary raw Ollama response debug prints remain in `knowledge_qa.py` | Medium | Cleanup pending |
-| F3-TEST-01 | Feature 3 automated business-logic coverage is incomplete | High | Pending |
+| F2-DEBUG-01 | Temporary raw Ollama response debug prints in `knowledge_qa.py` | Medium | Cleanup pending / verify current status |
+| F3-TEST-01 | Feature 3 automated business-logic coverage is incomplete | High | Enhancement backlog |
 | F3-POLICY-01 | Demo policies lack verification metadata | High | Expected for synthetic data; real policy verification needed |
 | F3-MATCH-01 | Matching service repeats student record queries per programme | Medium | Optimization backlog |
 | F3-MATCH-02 | Matching endpoint has no pagination | Medium | Enhancement backlog |
-| F3-FRONTEND-01 | University discovery and matching frontend not implemented | Medium | Pending |
+| F4-PROFILE-01 | Student profile lacks nationality, residency and financial need information required for complete scholarship eligibility evaluation | High | Resolved (migration `b4f9c2e18a73`) |
+| F4-MATCH-01 | Some scholarship requirements return needs_review because corresponding student information is unavailable | High | Resolved for missing profile fields; unverified/missing values intentionally remain `needs_review` |
+| F4-TEST-01 | Scholarship-specific automated test coverage is incomplete | High | Unit tests added (14 tests); DB/API integration tests remain backlog |
+| F4-LANG-01 | Language requirement evaluation is not implemented in scholarship matching | Medium | Enhancement / scope decision pending |
 
 ---
 
-## 13. Important Product Safety Rules
+## 14. Important Product Safety Rules
 
 - AI extraction is not proof of document authenticity.
 - Model-reported confidence is not calibrated probability unless evaluated.
@@ -881,10 +1300,14 @@ Do not assume a PR is merged until the merge is confirmed.
 - Scholarship matching is not an award guarantee.
 - Financial comparisons are not loan approvals.
 - Human and institutional authorities retain final decision-making responsibility.
+- Missing student information must not be treated as a negative eligibility result.
+- Unverified student information must not be presented as verified.
+- Nationality, residency and destination country must remain distinct concepts.
+- Financial need declarations must not be treated as independently verified financial evidence.
 
 ---
 
-## 14. Session Log
+## 15. Session Log
 
 ### Planning and Foundation — 2026-12-19 onward
 
@@ -919,7 +1342,7 @@ Do not assume a PR is merged until the merge is confirmed.
 - Built Knowledge Base and Knowledge Assistant frontend pages.
 - Tested ingestion, retrieval and answer generation.
 - Created Feature 2 PR.
-- Merge status remains unconfirmed.
+- Feature 2 PR merged into develop.
 
 ### Feature 3 Development — 2026-12-23 to 2026-12-29
 
@@ -940,38 +1363,50 @@ Do not assume a PR is merged until the merge is confirmed.
 - Manually tested eligibility evaluation.
 - Manually tested matching and all ten filter scenarios.
 - Executed five standalone schema validation checks successfully.
-- Ran backend pytest: two health/root tests passed.
-- Identified temporary debug prints in the existing RAG service.
-- Identified progress tracker formatting and final Git review as remaining cleanup.
+- Ran backend pytest and confirmed two health/root tests passed at that stage.
+- Implemented university catalogue and matching frontend.
+- Manually verified the frontend.
+- Created Feature 3 PR.
+- Feature 3 PR merged into develop.
+
+### Feature 4 Development — 2026-12-29 to 2026-12-30
+
+- Created `feature/04-scholarship-intelligence` from develop.
+- Implemented scholarship models.
+- Registered scholarship models with the application model package.
+- Generated and applied scholarship database migration `68abe1196ea8`.
+- Implemented scholarship Pydantic schemas.
+- Implemented scholarship catalogue service.
+- Implemented scholarship catalogue API.
+- Registered scholarship catalogue routes.
+- Implemented scholarship requirement groups and individual requirements.
+- Implemented deterministic scholarship eligibility evaluation.
+- Implemented student scholarship matching.
+- Registered eligibility and matching routes.
+- Created a synthetic scholarship through Swagger.
+- Created a scholarship requirement group.
+- Created academic and field-of-study requirements.
+- Tested individual scholarship eligibility endpoint.
+- Tested student scholarship matching endpoint.
+- Confirmed conservative `needs_review` results for missing or unverified student information.
+- Ran backend pytest: 31 tests passed.
+- Implemented scholarship catalogue frontend.
+- Implemented scholarship details frontend.
+- Implemented student scholarship matching frontend.
+- Manually tested the scholarship frontend.
+
+### Student Profile Enhancement Decision — 2026-12-30
+
+- Identified missing nationality information in the Student model.
+- Identified missing dedicated residency and verification information.
+- Identified missing financial-need declaration and verification information.
+- Confirmed academic and language information already lives in separate student record models.
+- Decided to extend the existing Student Profile rather than duplicate academic or language records.
+- Added F4-PROFILE-01 as a high-priority blocker.
+- Decided to update student models, schemas, services, APIs and Student Details UI.
+- Decided to connect the new structured information to scholarship eligibility.
+- Feature 4 final acceptance is blocked until this enhancement is completed.
 
 ### Next Action
 
-Complete Feature 3 cleanup and automated test integration, then implement the frontend and finish Git delivery.
-
----
-
-## 15. Session Entry Template
-
-```text
-Date:
-Feature:
-Time spent:
-
-Implemented:
--
-
-Files changed:
--
-
-Commands / tests run:
--
-
-Verification evidence:
--
-
-Issues / decisions:
--
-
-Next action:
--
-```
+Resolve F4-PROFILE-01 by inspecting the existing Student model, schemas, services and APIs, then implement the missing student profile information without disturbing the existing document-processing or university-matching workflows.

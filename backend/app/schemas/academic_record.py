@@ -48,6 +48,11 @@ class AcademicRecordCreate(BaseModel):
         return self
 
 
+class AcademicRecordUpdate(BaseModel):
+    verification_status: VerificationStatus
+    verified_by: str | None = Field(default=None, max_length=150)
+
+
 class AcademicRecordResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

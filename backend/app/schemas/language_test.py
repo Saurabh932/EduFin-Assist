@@ -143,6 +143,11 @@ class LanguageTestCreate(BaseModel):
         return self
 
 
+class LanguageTestUpdate(BaseModel):
+    verification_status: VerificationStatus
+    verified_by: str | None = Field(default=None, max_length=150)
+
+
 class LanguageTestResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

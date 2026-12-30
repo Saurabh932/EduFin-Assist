@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -12,7 +13,7 @@ from app.models.enums import (
 )
 from app.models.student import Student
 from app.models.student_academic_record import StudentAcademicRecord
-from app.schemas.academic_record import AcademicRecordCreate
+from app.schemas.academic_record import AcademicRecordCreate, AcademicRecordUpdate
 
 
 async def create_academic_record(
@@ -138,3 +139,37 @@ async def list_academic_records(
     )
 
     return list(result.scalars().all())
+
+
+async def update_academic_record_verification(
+    student_id: uuid.UUID,
+    record_id: uuid.UUID,
+    payload: AcademicRecordUpdate,
+    db: AsyncSession,
+) -> StudentAcademicRecord:
+    """Update verification status of a student's academic record."""
+    result = await db.execute(
+        select(StudentAcademicRecord).where(
+            StudentAcademicRecord.id == record_id,
+            StudentAcademicRecord.student_id == student_id,
+        )
+    )
+    record = result.scalar_one_or_none()
+
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Academic record not found for this student.",
+        )
+
+    record.verification_status = payload.verification_status
+    if payload.verification_status == VerificationStatus.VERIFIED:
+        record.verified_by = payload.verified_by or "Demo Counsellor"
+        record.verified_at = datetime.now(timezone.utc)
+    else:
+        record.verified_by = None
+        record.verified_at = None
+
+    await db.commit()
+    await db.refresh(record)
+    return record

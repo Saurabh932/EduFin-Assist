@@ -31,6 +31,7 @@ export default function StudentMatches() {
   });
 
   const [appliedFilters, setAppliedFilters] = useState({});
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const studentsQuery = useQuery({
     queryKey: ["students"],
@@ -47,6 +48,16 @@ export default function StudentMatches() {
   });
 
   const matches = matchesQuery.data?.matches || [];
+  const statusCounts = {
+    all: matches.length,
+    eligible: matches.filter((m) => m.eligibility.status === "eligible").length,
+    needs_review: matches.filter((m) => m.eligibility.status === "needs_review").length,
+    not_eligible: matches.filter((m) => m.eligibility.status === "not_eligible").length,
+  };
+  const visibleMatches =
+    statusFilter === "all"
+      ? matches
+      : matches.filter((m) => m.eligibility.status === statusFilter);
 
   function updateFilter(event) {
     const { name, value } = event.target;
@@ -127,7 +138,8 @@ export default function StudentMatches() {
             <option value="">Choose a student...</option>
             {students.map((student) => (
               <option key={student.id} value={student.id}>
-                {student.first_name} {student.last_name} — {student.email}
+                {student.first_name} {student.last_name}
+                {student.email ? ` — ${student.email}` : ""}
               </option>
             ))}
           </select>
@@ -276,12 +288,30 @@ export default function StudentMatches() {
               </p>
             </div>
 
-            <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700">
-              Ranked by eligibility and unresolved items
-            </span>
+            <div className="flex flex-wrap gap-2">
+              {[
+                ["all", "All"],
+                ["eligible", "Eligible"],
+                ["needs_review", "Needs review"],
+                ["not_eligible", "Not eligible"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    statusFilter === key
+                      ? "bg-indigo-600 text-white"
+                      : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  {label} ({statusCounts[key]})
+                </button>
+              ))}
+            </div>
           </div>
 
-          {matches.length === 0 ? (
+          {visibleMatches.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
               <GraduationCap className="mx-auto text-slate-300" size={38} />
               <h3 className="mt-4 font-bold text-slate-800">
@@ -293,7 +323,7 @@ export default function StudentMatches() {
             </div>
           ) : (
             <div className="space-y-4">
-              {matches.map((match) => (
+              {visibleMatches.map((match) => (
                 <MatchCard key={match.eligibility.programme_id} match={match} />
               ))}
             </div>
