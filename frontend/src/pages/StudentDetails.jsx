@@ -19,6 +19,7 @@ import {
   Languages,
   Plus,
   ShieldCheck,
+  Scale,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -463,6 +464,16 @@ export default function StudentDetails() {
             >
               <Award size={17} />
               Find scholarships
+            </button>
+
+            <button
+              onClick={() =>
+                navigate(`/loan-comparison?studentId=${studentId}`)
+              }
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              <Scale size={17} />
+              Compare loans
             </button>
           </div>
         </div>

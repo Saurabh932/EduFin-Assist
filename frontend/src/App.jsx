@@ -14,6 +14,8 @@ import StudentMatches from "./pages/StudentMatches";
 import Scholarships from "./pages/Scholarships";
 import ScholarshipDetails from "./pages/ScholarshipDetails";
 import StudentScholarshipMatches from "./pages/StudentScholarshipMatches";
+import LoanProducts from "./pages/LoanProducts";
+import StudentLoanComparison from "./pages/StudentLoanComparison";
 
 export default function App() {
   return (
@@ -44,6 +46,9 @@ export default function App() {
           path="/scholarship-matching"
           element={<StudentScholarshipMatches />}
         />
+
+        <Route path="/loans" element={<LoanProducts />} />
+        <Route path="/loan-comparison" element={<StudentLoanComparison />} />
 
         <Route path="/knowledge" element={<KnowledgeBase />} />
         <Route
