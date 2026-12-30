@@ -75,6 +75,7 @@ from app.api.v1.scholarship_eligibility import (
     scholarship_eligibility_router,
 )
 from app.api.v1.finance import finance_router
+from app.api.v1.assessments import assessments_router
 
 
 api_router = APIRouter()
@@ -574,6 +575,7 @@ api_router.include_router(matching_router)
 api_router.include_router(scholarship_catalogue_router)
 api_router.include_router(scholarship_eligibility_router)
 api_router.include_router(finance_router)
+api_router.include_router(assessments_router)
 
 # --------------------------------------------------
 # STUDENT ACADEMIC & LANGUAGE RECORD ENDPOINTS

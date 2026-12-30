@@ -20,6 +20,7 @@ import {
   Plus,
   ShieldCheck,
   Scale,
+  GitBranch,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -474,6 +475,16 @@ export default function StudentDetails() {
             >
               <Scale size={17} />
               Compare loans
+            </button>
+
+            <button
+              onClick={() =>
+                navigate(`/assessments?studentId=${studentId}`)
+              }
+              className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-white px-5 py-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
+            >
+              <GitBranch size={17} />
+              Run assessment
             </button>
           </div>
         </div>
