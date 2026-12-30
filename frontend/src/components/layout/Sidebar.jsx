@@ -9,6 +9,8 @@ import {
   Building2,
   Target,
   Award,
+  Landmark,
+  Scale,
 } from "lucide-react";
 
 const sections = [
@@ -31,6 +33,8 @@ const sections = [
         icon: GraduationCap,
         end: true,
       },
+      { name: "Loan Products", path: "/loans", icon: Landmark, end: true },
+      { name: "Loan Comparison", path: "/loan-comparison", icon: Scale, end: true },
     ],
   },
   {

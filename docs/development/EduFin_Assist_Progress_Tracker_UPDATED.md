@@ -7,7 +7,7 @@
 **Feature 1 status:** MVP accepted; production hardening remains  
 **Feature 2 status:** MVP implementation completed and merged into develop  
 **Feature 3 status:** MVP implementation completed and merged into develop  
-**Feature 4 status:** Backend, frontend, Student Profile eligibility enhancement (`F4-PROFILE-01`), migration, and scholarship unit tests completed; ready for final manual acceptance, commit, and PR
+**Feature 4 status:** MVP completed; blocker `F4-PROFILE-01` resolved, record verification API/UI added, eligibility bugs fixed, UI polished, demo data & synthetic test files added, all checks passing (46 tests, 0 lint errors, clean build); PR ready/pending merge into `develop`
 
 > This tracker distinguishes implemented functionality from planned architecture. Verification claims reflect the development outputs reported during development. Do not assume a test, commit, push, PR or merge has succeeded unless its result has been confirmed.
 
@@ -15,9 +15,7 @@
 
 ## 1. Current Project Status
 
-EduFin Assist has completed its initial foundation and three major feature implementations. Feature 4 now includes a scholarship catalogue, structured scholarship requirements, deterministic eligibility evaluation and student-specific scholarship matching.
-
-The Feature 4 frontend has also been implemented and manually tested. However, the current Student Profile does not contain all the information needed to evaluate scholarship eligibility reliably.
+EduFin Assist has completed its initial foundation and four of eight planned features. Feature 4 now includes the scholarship catalogue, structured requirement groups/rules, deterministic eligibility evaluation, extended Student Profile eligibility fields (`F4-PROFILE-01` resolved), academic/language record verification API & UI, cross-engine eligibility bug fixes, polished frontend UI, demo seed scripts, and synthetic test documents.
 
 | Area | Status | Notes |
 |---|---|---|
@@ -33,8 +31,11 @@ The Feature 4 frontend has also been implemented and manually tested. However, t
 | Feature 4 — Scholarship Intelligence backend | Implemented | Catalogue, requirements, eligibility and matching |
 | Feature 4 frontend | Implemented and manually tested | Catalogue, details and student matching |
 | Feature 4 student profile enhancement | Resolved | Added nationality, residency + verification, financial need + verification (`b4f9c2e18a73`) |
-| Feature 4 automated coverage | Unit tests added | 45 pytest tests passing (14 new scholarship/profile tests) |
-| Feature 4 Git delivery | Pending | Final manual acceptance, commit, push, and PR pending |
+| Feature 4 record verification & UI polish | Complete | Added `PATCH` verify endpoints, inline `StudentDetails` add/verify UI, sticky sidebar, live dashboard counts, filter pills |
+| Feature 4 eligibility bug fixes | Complete | Missing language section scores & grading-scale mismatches now return `needs_review` |
+| Feature 4 demo seed & test docs | Complete | `seed_demo_data.py` (20 students, 15 programmes, 30 scholarships) + 5 synthetic files in `docs/Test/` |
+| Feature 4 automated coverage | Complete (unit) | `pytest`: 46 passed; `eslint`: 0 errors; `vite build`: passed |
+| Feature 4 Git delivery | Ready / PR pending merge | Branch `feature/04-scholarship-intelligence` ready to merge into `develop` |
 | Feature 5 — Financial Intelligence | Not started | Planned |
 | Feature 6 — Agentic Orchestration | Not started | Planned |
 | Feature 7 — Counsellor Dashboard | Partially implemented | Future expansion required |
@@ -42,17 +43,12 @@ The Feature 4 frontend has also been implemented and manually tested. However, t
 
 ### Current Next Actions
 
-1. Resolve the Feature 4 Student Profile eligibility information blocker.
-2. Inspect existing student models, schemas, services and API contracts before changing anything.
-3. Add nationality, residency and financial information without duplicating existing academic or language records.
-4. Update student creation, retrieval and update APIs.
-5. Update the Student Details frontend.
-6. Integrate the new information into scholarship eligibility evaluation.
-7. Add scholarship-specific automated tests.
-8. Run complete Feature 4 acceptance checks.
-9. Review migrations, Git status and the complete diff.
-10. Commit and push Feature 4, then create its PR.
-11. Confirm Feature 4 merge before starting Feature 5.
+1. Merge the `feature/04-scholarship-intelligence` PR into `develop`.
+2. Create `feature/05-financial-intelligence` from the updated `develop`.
+3. Implement Feature 5 — Financial Intelligence (lenders, loan products, policies, deterministic comparison).
+4. Implement Feature 6 — LangGraph Agentic Workflow Orchestration.
+5. Complete Feature 7 — Counsellor Dashboard (consolidated student assessment view).
+6. Complete Feature 8 — Testing, Safety, Observability & Delivery.
 
 ---
 

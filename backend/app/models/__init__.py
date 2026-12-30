@@ -14,6 +14,9 @@ from app.models.admission_requirement import AdmissionRequirement
 from app.models.scholarship import Scholarship
 from app.models.scholarship_requirement_group import ScholarshipRequirementGroup
 from app.models.scholarship_requirement import ScholarshipRequirement
+from app.models.lender import Lender
+from app.models.loan_product import LoanProduct
+from app.models.lender_policy import LenderPolicy
 
 __all__ = [
     "Student",
@@ -31,4 +34,7 @@ __all__ = [
     "Scholarship",
     "ScholarshipRequirementGroup",
     "ScholarshipRequirement",
+    "Lender",
+    "LoanProduct",
+    "LenderPolicy",
 ]
