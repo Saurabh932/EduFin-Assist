@@ -11,6 +11,7 @@ import {
   Award,
   Landmark,
   Scale,
+  GitBranch,
 } from "lucide-react";
 
 const sections = [
@@ -35,6 +36,7 @@ const sections = [
       },
       { name: "Loan Products", path: "/loans", icon: Landmark, end: true },
       { name: "Loan Comparison", path: "/loan-comparison", icon: Scale, end: true },
+      { name: "Assessments", path: "/assessments", icon: GitBranch, end: true },
     ],
   },
   {

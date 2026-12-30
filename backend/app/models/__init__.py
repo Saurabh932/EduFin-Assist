@@ -17,6 +17,7 @@ from app.models.scholarship_requirement import ScholarshipRequirement
 from app.models.lender import Lender
 from app.models.loan_product import LoanProduct
 from app.models.lender_policy import LenderPolicy
+from app.models.assessment import Assessment, WorkflowEvent
 
 __all__ = [
     "Student",
@@ -37,4 +38,6 @@ __all__ = [
     "Lender",
     "LoanProduct",
     "LenderPolicy",
+    "Assessment",
+    "WorkflowEvent",
 ]
