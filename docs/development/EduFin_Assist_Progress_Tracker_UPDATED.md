@@ -2,12 +2,16 @@
 
 **Last updated:** 2026-12-30  
 **Project phase:** MVP implementation  
-**Current feature:** Feature 4 — Scholarship Intelligence  
-**Current branch:** `feature/04-scholarship-intelligence`  
+**Current feature:** Features 7 & 8 — Counsellor Dashboard & Delivery (All 8 MVP features complete)  
+**Current branch:** `develop` (branch `feature/07-08-dashboard-and-delivery` before committing)  
 **Feature 1 status:** MVP accepted; production hardening remains  
-**Feature 2 status:** MVP implementation completed and merged into develop  
-**Feature 3 status:** MVP implementation completed and merged into develop  
-**Feature 4 status:** MVP completed; blocker `F4-PROFILE-01` resolved, record verification API/UI added, eligibility bugs fixed, UI polished, demo data & synthetic test files added, all checks passing (46 tests, 0 lint errors, clean build); PR ready/pending merge into `develop`
+**Feature 2 status:** MVP completed and merged into develop  
+**Feature 3 status:** MVP completed and merged into develop  
+**Feature 4 status:** MVP completed and merged into develop (PR #4)  
+**Feature 5 status:** MVP completed and merged into develop (PR #5)  
+**Feature 6 status:** MVP completed and merged into develop (PR #6)  
+**Feature 7 status:** MVP completed (unified Counsellor Dashboard with live KPIs & assessments)  
+**Feature 8 status:** MVP delivery complete (`README.md`, 56 unit tests, 0 lint errors, clean build; production hardening backlog documented)
 
 > This tracker distinguishes implemented functionality from planned architecture. Verification claims reflect the development outputs reported during development. Do not assume a test, commit, push, PR or merge has succeeded unless its result has been confirmed.
 
@@ -36,10 +40,10 @@ EduFin Assist has completed its initial foundation and four of eight planned fea
 | Feature 4 demo seed & test docs | Complete | `seed_demo_data.py` (20 students, 15 programmes, 30 scholarships) + 5 synthetic files in `docs/Test/` |
 | Feature 4 automated coverage | Complete (unit) | `pytest`: 46 passed; `eslint`: 0 errors; `vite build`: passed |
 | Feature 4 Git delivery | Ready / PR pending merge | Branch `feature/04-scholarship-intelligence` ready to merge into `develop` |
-| Feature 5 — Financial Intelligence | Not started | Planned |
-| Feature 6 — Agentic Orchestration | Not started | Planned |
-| Feature 7 — Counsellor Dashboard | Partially implemented | Future expansion required |
-| Feature 8 — Testing and Delivery | Planned | Integrated quality and production hardening |
+| Feature 5 — Financial Intelligence | Complete (PR #5 merged) | Lenders, loan products, policies, EMI calculators, UI, 7 unit tests |
+| Feature 6 — Agentic Orchestration | Complete (PR #6 merged) | LangGraph `StateGraph`, `Assessment`/`WorkflowEvent`, UI, 3 unit tests |
+| Feature 7 — Counsellor Dashboard | Complete | Live KPIs across all domains, recent students/assessments, awaiting-review count, quick actions |
+| Feature 8 — Testing and Delivery | MVP complete | `README.md`, 56 pytest tests, 0 lint errors, clean build; production hardening backlog documented |
 
 ### Current Next Actions
 
