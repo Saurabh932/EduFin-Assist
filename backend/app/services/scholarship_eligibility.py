@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.student import Student
 from app.models.student_academic_record import StudentAcademicRecord
+from app.models.student_language_test import StudentLanguageTest
 from app.models.scholarship import Scholarship
 from app.models.scholarship_requirement_group import (
     ScholarshipRequirementGroup,
@@ -468,13 +469,101 @@ def evaluate_financial_need_requirement(requirement, student):
     )
 
 
-def evaluate_requirement(requirement, student, academic_records):
+def evaluate_language_requirement(requirement, language_records):
+    """Evaluate optional scholarship language criteria using StudentLanguageTest."""
+    if not language_records:
+        return ScholarshipRequirementEvaluation(
+            requirement_id=requirement.id,
+            requirement_type="language",
+            status=NEEDS_REVIEW,
+            message="No language test records are available for this student.",
+        )
+
+    minimum = decimal_value(requirement.minimum_score)
+    expected_test = normalize(requirement.grading_system) if requirement.grading_system else ""
+
+    matching = [
+        rec
+        for rec in language_records
+        if not expected_test
+        or normalize(
+            rec.test_type.value if hasattr(rec.test_type, "value") else rec.test_type
+        )
+        == expected_test
+    ]
+
+    verified = [rec for rec in matching if is_verified(rec)]
+    unverified = [rec for rec in matching if not is_verified(rec)]
+
+    if not verified:
+        return ScholarshipRequirementEvaluation(
+            requirement_id=requirement.id,
+            requirement_type="language",
+            status=NEEDS_REVIEW,
+            message=(
+                "A matching language test exists but requires verification."
+                if unverified
+                else "No verified matching language test was found."
+            ),
+        )
+
+    if minimum is None:
+        return ScholarshipRequirementEvaluation(
+            requirement_id=requirement.id,
+            requirement_type="language",
+            status=ELIGIBLE,
+            message="Verified language test satisfies the requirement.",
+            matched_record_id=verified[0].id,
+        )
+
+    for rec in verified:
+        overall = decimal_value(rec.overall_score)
+        if overall is not None and overall >= minimum:
+            return ScholarshipRequirementEvaluation(
+                requirement_id=requirement.id,
+                requirement_type="language",
+                status=ELIGIBLE,
+                message="Verified language test score meets the minimum requirement.",
+                matched_record_id=rec.id,
+                observed_score=str(overall),
+                required_score=str(minimum),
+            )
+
+    if unverified:
+        return ScholarshipRequirementEvaluation(
+            requirement_id=requirement.id,
+            requirement_type="language",
+            status=NEEDS_REVIEW,
+            message="An unverified language test may affect the result.",
+        )
+
+    return ScholarshipRequirementEvaluation(
+        requirement_id=requirement.id,
+        requirement_type="language",
+        status=NOT_ELIGIBLE,
+        message=(
+            f"Verified language score ({verified[0].overall_score}) is below "
+            f"the required minimum ({minimum})."
+        ),
+        matched_record_id=verified[0].id,
+        observed_score=str(verified[0].overall_score),
+        required_score=str(minimum),
+    )
+
+
+def evaluate_requirement(requirement, student, academic_records, language_records=None):
     requirement_type = requirement.requirement_type
 
     if requirement_type == "academic":
         return evaluate_academic_requirement(
             requirement,
             academic_records,
+        )
+
+    if requirement_type == "language":
+        return evaluate_language_requirement(
+            requirement,
+            language_records or [],
         )
 
     if requirement_type == "field_of_study":
@@ -523,6 +612,7 @@ def evaluate_scholarship(
     student,
     scholarship,
     academic_records,
+    language_records=None,
 ):
     today = date.today()
     warnings = []
@@ -540,6 +630,7 @@ def evaluate_scholarship(
                 requirement,
                 student,
                 academic_records,
+                language_records,
             )
             for requirement in group.requirements
         ]
@@ -658,15 +749,20 @@ async def get_student_and_records(db, student_id):
     student = await db.get(Student, student_id)
 
     if student is None:
-        return None, None
+        return None, None, None
 
     result = await db.execute(
         select(StudentAcademicRecord)
         .where(StudentAcademicRecord.student_id == student_id)
         .order_by(StudentAcademicRecord.created_at.desc())
     )
+    lang_result = await db.execute(
+        select(StudentLanguageTest)
+        .where(StudentLanguageTest.student_id == student_id)
+        .order_by(StudentLanguageTest.created_at.desc())
+    )
 
-    return student, list(result.scalars().all())
+    return student, list(result.scalars().all()), list(lang_result.scalars().all())
 
 
 async def get_scholarship_with_groups(db, scholarship_id):
@@ -690,7 +786,7 @@ async def evaluate_student_scholarship(
     student_id,
     scholarship_id,
 ):
-    student, academic_records = await get_student_and_records(
+    student, academic_records, language_records = await get_student_and_records(
         db,
         student_id,
     )
@@ -710,6 +806,7 @@ async def evaluate_student_scholarship(
         student,
         scholarship,
         academic_records,
+        language_records,
     ), None
 
 
@@ -717,7 +814,7 @@ async def match_student_scholarships(
     db: AsyncSession,
     student_id,
 ):
-    student, academic_records = await get_student_and_records(
+    student, academic_records, language_records = await get_student_and_records(
         db,
         student_id,
     )
@@ -742,6 +839,7 @@ async def match_student_scholarships(
             student,
             scholarship,
             academic_records,
+            language_records,
         )
         for scholarship in scholarships
     ]

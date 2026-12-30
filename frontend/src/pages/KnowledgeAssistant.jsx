@@ -1,26 +1,43 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  Bot,
-  User,
-  Send,
-  Sparkles,
+  AlertCircle,
+  ArrowUp,
+  BookOpen,
+  ChevronDown,
   FileText,
   LoaderCircle,
-  AlertCircle,
-  BookOpen,
-  RotateCcw,
+  Mic,
+  Plus,
 } from "lucide-react";
 
 import knowledgeService from "../services/knowledgeService";
+import { useToast } from "../components/ui/ToastProvider";
+
+const SUGGESTIONS = [
+  "Summarize the knowledge documents.",
+  "What are the admission requirements?",
+  "What scholarships are available?",
+  "What is the annual tuition fee?",
+];
+
+function extractErrorMessage(error) {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail.map((item) => item?.msg || "Invalid request.").join(" ");
+  }
+  return error?.message || "Unable to generate an answer.";
+}
 
 export default function KnowledgeAssistant() {
+  const toast = useToast();
   const [question, setQuestion] = useState("");
   const [documentId, setDocumentId] = useState("");
   const [messages, setMessages] = useState([]);
+  const [slowGeneration, setSlowGeneration] = useState(false);
 
   const { data } = useQuery({
     queryKey: ["knowledge-documents"],
@@ -34,46 +51,41 @@ export default function KnowledgeAssistant() {
   const queryMutation = useMutation({
     mutationFn: knowledgeService.askQuestion,
     onSuccess: (response) => {
+      setSlowGeneration(false);
       setMessages((previous) => [
         ...previous,
-        {
-          role: "assistant",
-          response,
-        },
+        { role: "assistant", response },
       ]);
     },
     onError: (error, variables) => {
+      setSlowGeneration(false);
+      const message = extractErrorMessage(error);
+      toast.error(message);
       setMessages((previous) => [
         ...previous,
-        {
-          role: "error",
-          question: variables.question,
-          message:
-            error.response?.data?.detail ||
-            error.message ||
-            "Unable to generate an answer.",
-        },
+        { role: "error", question: variables.question, message },
       ]);
     },
   });
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  useEffect(() => {
+    if (!queryMutation.isPending) return;
+    const timer = window.setTimeout(() => setSlowGeneration(true), 3500);
+    return () => window.clearTimeout(timer);
+  }, [queryMutation.isPending]);
 
-    const trimmedQuestion = question.trim();
+  function sendPrompt(rawText) {
+    const trimmed = rawText.trim();
+    if (!trimmed || queryMutation.isPending) return;
 
-    if (!trimmedQuestion || queryMutation.isPending) return;
-
+    setSlowGeneration(false);
     setMessages((previous) => [
       ...previous,
-      {
-        role: "user",
-        content: trimmedQuestion,
-      },
+      { role: "user", content: trimmed },
     ]);
 
     queryMutation.mutate({
-      question: trimmedQuestion,
+      question: trimmed,
       documentId: documentId || null,
       topK: 5,
     });
@@ -81,342 +93,278 @@ export default function KnowledgeAssistant() {
     setQuestion("");
   }
 
+  function handleSubmit(event) {
+    event.preventDefault();
+    sendPrompt(question);
+  }
+
   function handleReset() {
-    if (queryMutation.isPending) return;
+    if (queryMutation.isPending || messages.length === 0) return;
     setMessages([]);
+    toast.info("Started a new conversation.");
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-medium text-indigo-600">
-            AI Workspace
-          </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
-            Knowledge Assistant
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Ask questions and get answers grounded in your uploaded documents.
-          </p>
-        </div>
-
-        <button
-          onClick={handleReset}
-          disabled={messages.length === 0 || queryMutation.isPending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RotateCcw size={16} />
-          New conversation
-        </button>
+    <div className="mx-auto flex h-[calc(100vh-8.5rem)] max-w-3xl flex-col overflow-hidden">
+      <div className="flex shrink-0 items-center justify-between pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          Assistant
+        </h1>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={queryMutation.isPending}
+            className="rounded-xl bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          >
+            New chat
+          </button>
+        )}
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <label className="mb-2 block text-sm font-semibold text-slate-800">
-          Knowledge source
-        </label>
-
-        <select
-          value={documentId}
-          onChange={(event) => setDocumentId(event.target.value)}
-          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-        >
-          <option value="">All indexed documents</option>
-          {indexedDocuments.map((doc) => (
-            <option key={doc.id} value={doc.id}>
-              {doc.original_filename}
-            </option>
-          ))}
-        </select>
-
-        <p className="mt-2 text-xs text-slate-500">
-          Select a specific document or search across all indexed documents.
-        </p>
-      </section>
-
-      <section className="flex min-h-[520px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="flex items-center gap-3 border-b border-slate-100 p-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">
-            <Bot size={22} />
-          </div>
-          <div>
-            <h2 className="font-semibold text-slate-900">
-              EduFin Knowledge AI
+      <div className="flex-1 overflow-y-auto px-1 pb-6">
+        {messages.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
+              How can I help?
             </h2>
-            <p className="text-xs text-emerald-600">
-              Evidence-grounded assistant
-            </p>
-          </div>
-        </div>
 
-        <div className="flex-1 space-y-6 bg-slate-50/60 p-5 sm:p-7">
-          {messages.length === 0 ? (
-            <div className="flex min-h-[390px] flex-col items-center justify-center text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
-                <Sparkles size={30} />
-              </div>
-
-              <h3 className="mt-5 text-lg font-bold text-slate-900">
-                How can I help you today?
-              </h3>
-
-              <p className="mt-2 max-w-md text-sm text-slate-500">
-                Ask about admission requirements, university policies,
-                scholarships, tuition fees, or other information in your
-                knowledge documents.
-              </p>
-
-              <div className="mt-6 grid w-full max-w-xl gap-3 sm:grid-cols-2">
-                {[
-                  "Summarize the knowledge documents.",
-                  "What are the admission requirements?",
-                  "What scholarships are available?",
-                  "What is the annual tuition fee?",
-                ].map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    onClick={() => setQuestion(suggestion)}
-                    className="rounded-xl border border-slate-200 bg-white p-3 text-left text-sm text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
+            <div className="mt-6 grid w-full max-w-xl gap-2.5 sm:grid-cols-2">
+              {SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => sendPrompt(suggestion)}
+                  className="rounded-xl bg-white px-4 py-3 text-left text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  {suggestion}
+                </button>
+              ))}
             </div>
-          ) : (
-            messages.map((message, index) => (
+          </div>
+        ) : (
+          <div className="space-y-5 pt-2">
+            {messages.map((message, index) => (
               <div
                 key={index}
-                className={`flex gap-3 ${
+                className={`flex ${
                   message.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
-                {message.role !== "user" && (
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
-                    <Bot size={19} />
+                {message.role === "user" ? (
+                  <div className="max-w-[82%] rounded-full bg-zinc-900 px-5 py-2.5 text-sm leading-6 text-white shadow-sm">
+                    {message.content}
                   </div>
-                )}
+                ) : message.role === "error" ? (
+                  <div className="flex max-w-[85%] items-start gap-2 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    <p>{String(message.message)}</p>
+                  </div>
+                ) : (
+                  <div className="max-w-[88%] rounded-2xl bg-white px-5 py-4 text-sm leading-7 text-slate-800">
+                    {message.response.insufficient_evidence && (
+                      <div className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                        <AlertCircle size={14} />
+                        Insufficient supporting evidence
+                      </div>
+                    )}
 
-                <div
-                  className={`min-w-0 max-w-[90%] rounded-2xl p-4 sm:max-w-[85%] ${
-                    message.role === "user"
-                      ? "bg-indigo-600 text-white"
-                      : message.role === "error"
-                        ? "border border-red-200 bg-red-50 text-red-800"
-                        : "border border-slate-200 bg-white text-slate-800"
-                  }`}
-                >
-                  {message.role === "user" ? (
-                    <div className="flex items-start gap-2">
-                      <User size={17} className="mt-0.5 shrink-0" />
-                      <p className="whitespace-pre-wrap text-sm leading-6">
-                        {message.content}
-                      </p>
+                    <div className="space-y-3.5">
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          h1: ({ children }) => (
+                            <h1 className="pt-1 text-lg font-semibold text-slate-900">
+                              {children}
+                            </h1>
+                          ),
+                          h2: ({ children }) => (
+                            <h2 className="pt-1 text-base font-semibold text-slate-900">
+                              {children}
+                            </h2>
+                          ),
+                          h3: ({ children }) => (
+                            <h3 className="pt-1 text-sm font-semibold text-slate-900">
+                              {children}
+                            </h3>
+                          ),
+                          p: ({ children }) => (
+                            <p className="leading-6 text-slate-700">{children}</p>
+                          ),
+                          ul: ({ children }) => (
+                            <ul className="ml-5 list-disc space-y-1.5 text-slate-700">
+                              {children}
+                            </ul>
+                          ),
+                          ol: ({ children }) => (
+                            <ol className="ml-5 list-decimal space-y-1.5 text-slate-700">
+                              {children}
+                            </ol>
+                          ),
+                          li: ({ children }) => (
+                            <li className="pl-1 leading-6">{children}</li>
+                          ),
+                          strong: ({ children }) => (
+                            <strong className="font-semibold text-slate-900">
+                              {children}
+                            </strong>
+                          ),
+                          blockquote: ({ children }) => (
+                            <blockquote className="rounded-lg bg-slate-50 px-4 py-2 text-slate-600 italic">
+                              {children}
+                            </blockquote>
+                          ),
+                          table: ({ children }) => (
+                            <div className="overflow-x-auto rounded-xl bg-slate-50">
+                              <table className="w-full border-collapse text-left text-xs">
+                                {children}
+                              </table>
+                            </div>
+                          ),
+                          thead: ({ children }) => (
+                            <thead className="bg-slate-100/80">{children}</thead>
+                          ),
+                          th: ({ children }) => (
+                            <th className="px-3.5 py-2.5 font-semibold text-slate-800">
+                              {children}
+                            </th>
+                          ),
+                          td: ({ children }) => (
+                            <td className="px-3.5 py-2.5 text-slate-600">
+                              {children}
+                            </td>
+                          ),
+                          code: ({ children }) => (
+                            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
+                              {children}
+                            </code>
+                          ),
+                        }}
+                      >
+                        {message.response.answer}
+                      </ReactMarkdown>
                     </div>
-                  ) : message.role === "error" ? (
-                    <div className="flex items-start gap-2 text-sm">
-                      <AlertCircle size={18} className="mt-0.5 shrink-0" />
-                      <p>{message.message}</p>
-                    </div>
-                  ) : (
-                    <div>
-                      {message.response.insufficient_evidence && (
-                        <div className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-xs font-semibold text-amber-800">
-                          <AlertCircle size={16} />
-                          Insufficient supporting evidence
+
+                    {message.response.citations?.length > 0 && (
+                      <div className="mt-4 pt-3">
+                        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          <BookOpen size={12} />
+                          Sources
                         </div>
-                      )}
-
-                      <div className="space-y-4 text-sm leading-7 text-slate-700">
-                        <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            components={{
-                            h1: ({ children }) => (
-                                <h1 className="text-xl font-bold text-slate-900">
-                                {children}
-                                </h1>
-                            ),
-                            h2: ({ children }) => (
-                                <h2 className="text-lg font-bold text-slate-900">
-                                {children}
-                                </h2>
-                            ),
-                            h3: ({ children }) => (
-                                <h3 className="text-base font-semibold text-slate-900">
-                                {children}
-                                </h3>
-                            ),
-                            p: ({ children }) => (
-                                <p className="leading-7">{children}</p>
-                            ),
-                            ul: ({ children }) => (
-                                <ul className="ml-5 list-disc space-y-1.5">
-                                {children}
-                                </ul>
-                            ),
-                            ol: ({ children }) => (
-                                <ol className="ml-5 list-decimal space-y-1.5">
-                                {children}
-                                </ol>
-                            ),
-                            li: ({ children }) => (
-                                <li className="pl-1">{children}</li>
-                            ),
-                            strong: ({ children }) => (
-                                <strong className="font-semibold text-slate-900">
-                                {children}
-                                </strong>
-                            ),
-                            em: ({ children }) => (
-                                <em className="italic">{children}</em>
-                            ),
-                            blockquote: ({ children }) => (
-                                <blockquote className="border-l-4 border-indigo-300 pl-4 italic text-slate-600">
-                                {children}
-                                </blockquote>
-                            ),
-                            table: ({ children }) => (
-                                <div className="overflow-x-auto rounded-xl border border-slate-200">
-                                <table className="w-full border-collapse text-left text-sm">
-                                    {children}
-                                </table>
-                                </div>
-                            ),
-                            thead: ({ children }) => (
-                                <thead className="bg-slate-100">{children}</thead>
-                            ),
-                            th: ({ children }) => (
-                                <th className="border-b border-slate-200 px-3 py-2 font-semibold text-slate-800">
-                                {children}
-                                </th>
-                            ),
-                            td: ({ children }) => (
-                                <td className="border-b border-slate-100 px-3 py-2">
-                                {children}
-                                </td>
-                            ),
-                            code: ({ children }) => (
-                                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-indigo-700">
-                                {children}
-                                </code>
-                            ),
-                            hr: () => <hr className="border-slate-200" />,
-                            }}
-                        >
-                            {message.response.answer}
-                        </ReactMarkdown>
+                        <div className="flex flex-wrap gap-2">
+                          {message.response.citations.map((citation) => (
+                            <div
+                              key={citation.chunk_id}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600"
+                            >
+                              <FileText size={12} className="text-slate-400" />
+                              <span className="max-w-[180px] truncate font-medium text-slate-700">
+                                [{citation.source_id}] {citation.filename}
+                              </span>
+                              <span className="tabular-nums text-slate-400">
+                                p.{citation.page_number ?? "—"}
+                              </span>
+                            </div>
+                          ))}
                         </div>
-
-                      {message.response.citations?.length > 0 && (
-                        <div className="mt-5 border-t border-slate-100 pt-4">
-                          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-                            <BookOpen size={15} />
-                            Sources and citations
-                          </div>
-
-                          <div className="space-y-2">
-                            {message.response.citations.map((citation) => (
-                              <div
-                                key={citation.chunk_id}
-                                className="rounded-xl border border-slate-200 bg-slate-50 p-3"
-                              >
-                                <div className="flex items-start gap-2">
-                                  <FileText
-                                    size={17}
-                                    className="mt-0.5 shrink-0 text-indigo-500"
-                                  />
-                                  <div className="min-w-0">
-                                    <p className="break-words text-xs font-semibold text-slate-800">
-                                      [{citation.source_id}] {citation.filename}
-                                    </p>
-                                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
-                                      <span>
-                                        Page: {citation.page_number ?? "N/A"}
-                                      </span>
-                                      <span>
-                                        Relevance:{" "}
-                                        {citation.relevance_score?.toFixed(4) ??
-                                          "N/A"}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {message.role === "user" && (
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-600">
-                    <User size={18} />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-            ))
-          )}
+            ))}
 
-          {queryMutation.isPending && (
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
-                <Bot size={19} />
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="flex items-center gap-2 text-sm text-slate-500">
-                  <LoaderCircle size={17} className="animate-spin" />
-                  Searching documents and generating an answer...
+            {queryMutation.isPending && (
+              <div className="flex justify-start">
+                <div className="inline-flex items-center gap-2.5 rounded-2xl bg-white px-4 py-3 text-xs text-slate-600">
+                  <LoaderCircle size={14} className="animate-spin text-slate-500" />
+                  <span>
+                    {slowGeneration
+                      ? "Model is loading or generating response, please wait..."
+                      : "Searching indexed documents..."}
+                  </span>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
+      </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="border-t border-slate-100 bg-white p-4 sm:p-5"
-        >
-          <div className="flex items-end gap-3">
-            <textarea
+      {/* Reference-style pill composer: [+] [Ask anything] [Mic] [↑] */}
+      <div className="shrink-0 pt-2">
+        <form onSubmit={handleSubmit}>
+          <div className="flex items-center gap-2 rounded-full bg-white p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={handleReset}
+              title="New conversation"
+              aria-label="New conversation"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200"
+            >
+              <Plus size={17} />
+            </button>
+
+            <input
+              type="text"
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !event.shiftKey
-                ) {
-                  event.preventDefault();
-                  handleSubmit(event);
-                }
-              }}
-              rows={2}
               maxLength={2000}
-              placeholder="Ask a question about your knowledge documents..."
-              className="max-h-36 min-h-[52px] flex-1 resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+              placeholder="Ask anything"
+              className="composer-input min-w-0 flex-1 bg-transparent px-1.5 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400"
             />
+
+            <button
+              type="button"
+              disabled
+              title="Voice input coming soon"
+              aria-label="Voice input coming soon"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500"
+            >
+              <Mic size={16} />
+            </button>
 
             <button
               type="submit"
               disabled={!question.trim() || queryMutation.isPending}
-              className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-50"
-              aria-label="Send question"
+              aria-label="Send message"
+              style={{ opacity: 1 }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white hover:bg-zinc-800"
             >
               {queryMutation.isPending ? (
-                <LoaderCircle size={20} className="animate-spin" />
+                <LoaderCircle size={16} className="animate-spin" />
               ) : (
-                <Send size={19} />
+                <ArrowUp size={17} />
               )}
             </button>
           </div>
-
-          <p className="mt-2 text-xs text-slate-400">
-            AI-generated answers may contain errors. Verify important
-            information against the cited source documents.
-          </p>
         </form>
-      </section>
+
+        <div className="mt-2.5 flex items-center justify-between px-2">
+          <p className="text-[11px] text-slate-400">
+            Verify answers against cited documents.
+          </p>
+
+          <div className="relative inline-flex items-center">
+            <select
+              value={documentId}
+              onChange={(event) => setDocumentId(event.target.value)}
+              aria-label="Select knowledge source"
+              className="composer-select appearance-none rounded-full bg-white py-1.5 pl-3.5 pr-8 text-xs font-medium text-slate-600 shadow-sm outline-none hover:text-slate-900"
+            >
+              <option value="">All documents</option>
+              {indexedDocuments.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.original_filename}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={13}
+              className="pointer-events-none absolute right-2.5 text-slate-400"
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

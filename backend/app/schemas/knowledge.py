@@ -37,7 +37,7 @@ class KnowledgeDocumentListResponse(BaseModel):
 # ---------------------------------------------------------
 
 class KnowledgeQueryRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=2000)
+    question: str = Field(min_length=1, max_length=2000)
     document_id: UUID | None = None
     top_k: int = Field(default=5, ge=1, le=10)
 

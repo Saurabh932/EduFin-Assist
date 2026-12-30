@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.models.student import Student
 from app.models.document import Document
-from app.models.enums import DocumentStatus, AcademicSourceType
+from app.models.enums import DocumentStatus, DocumentType, AcademicSourceType
 from app.schemas.student import (
     StudentCreate,
     StudentResponse,
@@ -26,8 +26,9 @@ from app.services.document_storage import (
     delete_document_file,
 )
 from app.services.document_extractor import (
-    extract_document_text,
     classify_document,
+    classify_document_with_llm,
+    extract_document_text,
 )
 from app.schemas.academic_record import (
     AcademicRecordCreate,
@@ -54,7 +55,11 @@ from app.models.extraction import ExtractionResult
 from app.models.review import DocumentReview
 from app.models.enums import ReviewDecision
 
-from app.schemas.extraction import ExtractionResultResponse
+from app.schemas.extraction import (
+    ApplyExtractionRequest,
+    ApplyExtractionResponse,
+    ExtractionResultResponse,
+)
 from app.schemas.review import (
     DocumentReviewRequest,
     DocumentReviewResponse,
@@ -315,6 +320,30 @@ async def get_document(
     return document
 
 
+@api_router.delete(
+    "/documents/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["Documents"],
+)
+async def delete_document(
+    document_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    storage_path = document.storage_path
+    await db.delete(document)
+    await db.commit()
+    delete_document_file(storage_path)
+    return None
+
+
 @api_router.post(
     "/documents/{document_id}/process",
     response_model=DocumentExtractionResponse,
@@ -349,6 +378,12 @@ async def process_document(
         extracted_text = extract_document_text(document.storage_path)
 
         document.extracted_text = extracted_text
+        if document.document_type == DocumentType.UNKNOWN:
+            inferred_type, _ = await classify_document_with_llm(
+                text=extracted_text,
+                filename=document.original_filename,
+            )
+            document.document_type = inferred_type
         document.status = DocumentStatus.PARSED
         document.processed_at = datetime.now(timezone.utc)
 
@@ -561,6 +596,128 @@ async def review_document(
         reviewer_name=review.reviewer_name,
         comments=review.comments,
         corrected_data=review.corrected_data,
+    )
+
+
+@api_router.post(
+    "/documents/{document_id}/apply-extraction",
+    response_model=ApplyExtractionResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Document Review"],
+)
+async def apply_document_extraction(
+    document_id: uuid.UUID,
+    payload: ApplyExtractionRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    document = await db.get(Document, document_id)
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    student = await db.get(Student, document.student_id)
+    if student is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found.",
+        )
+
+    updated_profile = False
+    created_academic_id: str | None = None
+    created_language_id: str | None = None
+
+    # Applying confirmed extracted details acts as the human-in-the-loop approval step.
+    if document.status == DocumentStatus.REVIEW_REQUIRED:
+        document.status = DocumentStatus.APPROVED
+        db.add(
+            DocumentReview(
+                document_id=document.id,
+                decision=ReviewDecision.APPROVED,
+                reviewer_name="Counsellor (Apply to Profile)",
+                comments="Approved while applying extracted details to student profile.",
+                corrected_data=None,
+            )
+        )
+        await db.commit()
+        await db.refresh(document)
+
+    if payload.eligibility_profile is not None:
+        ep = payload.eligibility_profile
+        if ep.nationality is not None and ep.nationality.strip():
+            student.nationality = ep.nationality.strip()
+            updated_profile = True
+        if ep.country_of_residence is not None and ep.country_of_residence.strip():
+            student.country_of_residence = ep.country_of_residence.strip()
+            updated_profile = True
+        if ep.financial_need_declared is not None:
+            student.financial_need_declared = ep.financial_need_declared
+            updated_profile = True
+        if updated_profile:
+            await db.commit()
+            await db.refresh(student)
+
+    if payload.academic_record is not None:
+        try:
+            academic_payload = AcademicRecordCreate.model_validate(
+                payload.academic_record
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid academic record: {exc}",
+            ) from exc
+
+        record = await create_academic_record(
+            student_id=student.id,
+            payload=academic_payload,
+            db=db,
+            source_type=AcademicSourceType.DOCUMENT,
+            source_document_id=document.id,
+        )
+        created_academic_id = str(record.id)
+
+    if payload.language_test is not None:
+        try:
+            language_payload = LanguageTestCreate.model_validate(
+                payload.language_test
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid language test: {exc}",
+            ) from exc
+
+        test = await create_language_test(
+            student_id=student.id,
+            payload=language_payload,
+            db=db,
+            source_type=AcademicSourceType.DOCUMENT,
+            source_document_id=document.id,
+        )
+        created_language_id = str(test.id)
+
+    parts = []
+    if updated_profile:
+        parts.append("eligibility profile")
+    if created_academic_id:
+        parts.append("academic record")
+    if created_language_id:
+        parts.append("language test")
+
+    if not parts:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No sections selected to apply.",
+        )
+
+    return ApplyExtractionResponse(
+        document_id=str(document.id),
+        updated_eligibility_profile=updated_profile,
+        created_academic_record_id=created_academic_id,
+        created_language_test_id=created_language_id,
+        message=f"Applied {', '.join(parts)} to student profile.",
     )
 
 

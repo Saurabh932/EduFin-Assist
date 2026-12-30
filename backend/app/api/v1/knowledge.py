@@ -1,3 +1,4 @@
+import logging
 from uuid import UUID
 
 from fastapi import (
@@ -6,12 +7,21 @@ from fastapi import (
     File,
     HTTPException,
     Query,
+    Response,
     UploadFile,
     status,
 )
+
+logger = logging.getLogger("edufin.knowledge")
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import (
+    cache_delete_pattern,
+    cache_get_json,
+    cache_set_json,
+    make_cache_key,
+)
 from app.db.session import get_db
 from app.models.knowledge_document import KnowledgeDocument
 from app.schemas.knowledge import (
@@ -54,7 +64,7 @@ async def upload_knowledge_document(
             db=db,
             file=file,
         )
-
+        await cache_delete_pattern("edufin:knowledge_qa:*")
         return document
 
     except HTTPException:
@@ -147,16 +157,36 @@ async def get_knowledge_document(
 )
 async def query_knowledge_base(
     request: KnowledgeQueryRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> KnowledgeQueryResponse:
 
+    cache_key = make_cache_key(
+        "knowledge_qa",
+        request.question.strip().lower(),
+        request.top_k,
+        request.document_id,
+    )
+    cached = await cache_get_json(cache_key)
+    if cached is not None:
+        response.headers["X-Cache"] = "HIT"
+        logger.info("Knowledge QA cache HIT key=%s", cache_key)
+        return KnowledgeQueryResponse.model_validate(cached)
+
+    response.headers["X-Cache"] = "MISS"
+    logger.info("Knowledge QA cache MISS key=%s", cache_key)
+
     try:
-        return await answer_knowledge_question(
+        qa_response = await answer_knowledge_question(
             db=db,
             question=request.question,
             top_k=request.top_k,
             document_id=request.document_id,
         )
+        stored = await cache_set_json(cache_key, qa_response.model_dump(mode="json"))
+        if stored:
+            logger.info("Knowledge QA cache STORED key=%s", cache_key)
+        return qa_response
 
     except KnowledgeGenerationError as exc:
         raise HTTPException(

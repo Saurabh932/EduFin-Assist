@@ -262,6 +262,44 @@ def build_assessment_graph(db: AsyncSession):
             )
         return state
 
+    async def policy_analysis_node(state: AssessmentState) -> AssessmentState:
+        t0 = time.perf_counter()
+        if "finance" not in state["capabilities"]:
+            _record_event(state, "policy_analysis", "skipped", "Finance not requested.", 0)
+            return state
+        try:
+            from app.services.lender_policy_analysis import analyze_lender_policies
+
+            analysis, err = await analyze_lender_policies(
+                db=db,
+                student_id=state["student_id"],
+                loan_amount=state["loan_amount"],
+                currency=state["loan_currency"],
+                tenure_months=state["loan_tenure_months"],
+            )
+            if err:
+                raise RuntimeError(f"Policy analysis failed: {err}")
+            state["results"]["policy_analysis"] = analysis.model_dump(mode="json")
+            _record_event(
+                state,
+                "policy_analysis",
+                "completed",
+                f"Policy analysis completed ({analysis.analysis_mode}).",
+                int((time.perf_counter() - t0) * 1000),
+            )
+        except Exception as exc:
+            state["errors"].append(
+                {"node": "policy_analysis", "error": str(exc)}
+            )
+            _record_event(
+                state,
+                "policy_analysis",
+                "failed",
+                f"Policy analysis unavailable: {exc}",
+                int((time.perf_counter() - t0) * 1000),
+            )
+        return state
+
     async def knowledge_node(state: AssessmentState) -> AssessmentState:
         t0 = time.perf_counter()
         if "knowledge" not in state["capabilities"] or not state["knowledge_question"]:
@@ -333,6 +371,7 @@ def build_assessment_graph(db: AsyncSession):
     graph.add_node("university_matching", university_node)
     graph.add_node("scholarship_matching", scholarship_node)
     graph.add_node("financial_comparison", finance_node)
+    graph.add_node("policy_analysis", policy_analysis_node)
     graph.add_node("knowledge_retrieval", knowledge_node)
     graph.add_node("validate_and_gate", validate_and_gate_node)
 
@@ -340,7 +379,8 @@ def build_assessment_graph(db: AsyncSession):
     graph.add_edge("load_profile", "university_matching")
     graph.add_edge("university_matching", "scholarship_matching")
     graph.add_edge("scholarship_matching", "financial_comparison")
-    graph.add_edge("financial_comparison", "knowledge_retrieval")
+    graph.add_edge("financial_comparison", "policy_analysis")
+    graph.add_edge("policy_analysis", "knowledge_retrieval")
     graph.add_edge("knowledge_retrieval", "validate_and_gate")
     graph.add_edge("validate_and_gate", END)
 

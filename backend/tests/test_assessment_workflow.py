@@ -65,6 +65,14 @@ async def test_langgraph_workflow_runs_multiple_nodes_and_skips_unrequested():
         )
     ])
 
+    fake_policy = SimpleNamespace(
+        analysis_mode="deterministic_fallback",
+        model_dump=lambda mode="json": {
+            "analysis_mode": "deterministic_fallback",
+            "summary": "Evaluated 1 loan product deterministically.",
+        },
+    )
+
     with (
         patch(
             "app.services.assessment_workflow.match_student_with_programmes",
@@ -77,6 +85,10 @@ async def test_langgraph_workflow_runs_multiple_nodes_and_skips_unrequested():
         patch(
             "app.services.assessment_workflow.compare_student_loans",
             new=AsyncMock(return_value=(fake_fin, None)),
+        ),
+        patch(
+            "app.services.lender_policy_analysis.analyze_lender_policies",
+            new=AsyncMock(return_value=(fake_policy, None)),
         ),
     ):
         graph = build_assessment_graph(fake_db)

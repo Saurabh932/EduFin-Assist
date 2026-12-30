@@ -8,10 +8,12 @@ import {
   ShieldCheck,
   AlertCircle,
   ExternalLink,
-  Scale,
 } from "lucide-react";
 
 import { financeService } from "../services/financeService";
+import SegmentedControl from "../components/ui/SegmentedControl";
+import { CardGridSkeleton } from "../components/ui/Skeleton";
+import EmptyState from "../components/ui/EmptyState";
 
 function triStateLabel(value) {
   if (value === true) return "Required";
@@ -53,26 +55,16 @@ export default function LoanProducts() {
 
   return (
     <div className="space-y-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-            Financial Intelligence
-          </p>
-          <h1 className="mt-1.5 text-3xl font-bold text-slate-900">
-            Education loan products
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            Compare lender policies, rates, fees, collateral, and co-applicant
-            terms with explicit source provenance.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          Loan products
+        </h1>
 
         <Link
           to="/loan-comparison"
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+          className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700"
         >
-          <Scale size={16} />
-          Compare for student
+          Compare loans
         </Link>
       </div>
 
@@ -104,33 +96,32 @@ export default function LoanProducts() {
             />
           </div>
 
-          <select
-            value={collateral}
-            onChange={(e) => setCollateral(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-          >
-            <option value="">All collateral types</option>
-            <option value="false">Unsecured (no collateral)</option>
-            <option value="true">Secured (collateral required)</option>
-          </select>
+          <div className="flex items-center md:justify-end">
+            <SegmentedControl
+              value={collateral}
+              onChange={setCollateral}
+              options={[
+                { value: "", label: "All" },
+                { value: "false", label: "Unsecured" },
+                { value: "true", label: "Secured" },
+              ]}
+            />
+          </div>
         </div>
       </section>
 
       {productsQuery.isLoading ? (
-        <p className="rounded-xl bg-white p-8 text-center text-sm text-slate-500">
-          Loading loan products...
-        </p>
+        <CardGridSkeleton count={6} />
       ) : productsQuery.isError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
           Could not load loan products. Check that the backend is running.
         </div>
       ) : products.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <Landmark className="mx-auto text-slate-300" size={36} />
-          <p className="mt-3 font-semibold text-slate-700">
-            No loan products found
-          </p>
-        </div>
+        <EmptyState
+          icon={Landmark}
+          title="No loan products found"
+          description="Try clearing your search, country, or collateral filters."
+        />
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {products.map((product) => {

@@ -1,18 +1,24 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  FileText,
   Landmark,
+  Loader2,
   Scale,
   Search,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 
 import { studentService } from "../services/studentService";
 import { financeService } from "../services/financeService";
+import SegmentedControl from "../components/ui/SegmentedControl";
+import { ListSkeleton } from "../components/ui/Skeleton";
+import EmptyState from "../components/ui/EmptyState";
 
 const STATUS_BADGE = {
   potential_match: {
@@ -76,6 +82,10 @@ export default function StudentLoanComparison() {
     enabled: Boolean(studentId),
   });
 
+  const policyMutation = useMutation({
+    mutationFn: () => financeService.analyzeLenderPolicies(studentId, applied),
+  });
+
   const students = studentsQuery.data || [];
   const comparisons = comparisonQuery.data?.comparisons || [];
   const counts = {
@@ -103,18 +113,9 @@ export default function StudentLoanComparison() {
 
   return (
     <div className="space-y-7">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-          Financial Intelligence
-        </p>
-        <h1 className="mt-1.5 text-3xl font-bold text-slate-900">
-          Student loan comparison
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Deterministic comparison of source-backed education-loan terms. Does
-          not approve or guarantee loans.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        Loan comparison
+      </h1>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <form onSubmit={handleCompare} className="space-y-4">
@@ -205,6 +206,19 @@ export default function StudentLoanComparison() {
             </button>
             <button
               type="button"
+              disabled={!studentId || policyMutation.isPending}
+              onClick={() => policyMutation.mutate()}
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+            >
+              {policyMutation.isPending ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <Sparkles size={15} />
+              )}
+              Analyze lender policies
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setForm({
                   loan_amount: "",
@@ -213,6 +227,7 @@ export default function StudentLoanComparison() {
                   target_country: "",
                 });
                 setApplied({});
+                policyMutation.reset();
               }}
               className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
             >
@@ -223,20 +238,13 @@ export default function StudentLoanComparison() {
       </section>
 
       {!studentId ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <Scale className="mx-auto text-slate-300" size={38} />
-          <h2 className="mt-4 font-bold text-slate-800">
-            Select a student to compare loans
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-500">
-            We compare documented lender terms and calculate deterministic EMI
-            ranges without guessing missing values.
-          </p>
-        </div>
+        <EmptyState
+          icon={Scale}
+          title="Select a student to compare loans"
+          description="We compare documented lender terms and calculate deterministic EMI ranges without guessing missing values."
+        />
       ) : comparisonQuery.isLoading ? (
-        <p className="rounded-xl bg-white p-8 text-center text-sm text-slate-500">
-          Comparing loan products...
-        </p>
+        <ListSkeleton count={3} />
       ) : comparisonQuery.isError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
           {comparisonQuery.error.response?.data?.detail ||
@@ -248,6 +256,81 @@ export default function StudentLoanComparison() {
             {comparisonQuery.data?.disclaimer}
           </div>
 
+          {policyMutation.isError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {policyMutation.error.response?.data?.detail ||
+                "Could not analyze lender policies."}
+            </div>
+          )}
+
+          {policyMutation.data && (
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  <Sparkles size={16} className="text-indigo-600" />
+                  Lender policy analysis
+                </h3>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200">
+                  {policyMutation.data.analysis_mode === "llm_rag"
+                    ? "LLM + RAG"
+                    : "Deterministic fallback"}
+                </span>
+              </div>
+
+              <p className="mt-2.5 text-sm text-slate-700">
+                {policyMutation.data.summary}
+              </p>
+
+              <div className="mt-4 grid gap-4 md:grid-cols-3">
+                {policyMutation.data.key_conditions?.length > 0 && (
+                  <div className="rounded-xl bg-white p-3.5 ring-1 ring-slate-200">
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                      Key conditions
+                    </p>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                      {policyMutation.data.key_conditions.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {policyMutation.data.risks_and_caveats?.length > 0 && (
+                  <div className="rounded-xl bg-white p-3.5 ring-1 ring-amber-200">
+                    <p className="text-xs font-bold uppercase tracking-wide text-amber-700">
+                      Risks & caveats
+                    </p>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                      {policyMutation.data.risks_and_caveats.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {policyMutation.data.recommended_documents?.length > 0 && (
+                  <div className="rounded-xl bg-white p-3.5 ring-1 ring-slate-200">
+                    <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-500">
+                      <FileText size={12} />
+                      Recommended documents
+                    </p>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                      {policyMutation.data.recommended_documents.map(
+                        (item, idx) => (
+                          <li key={idx}>{item}</li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              <p className="mt-3 text-[11px] text-slate-500">
+                {policyMutation.data.disclaimer}
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-slate-900">
@@ -258,27 +341,16 @@ export default function StudentLoanComparison() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {[
-                ["all", "All"],
-                ["potential_match", "Potential match"],
-                ["needs_review", "Needs review"],
-                ["not_match", "Not match"],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStatusFilter(key)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    statusFilter === key
-                      ? "bg-indigo-600 text-white"
-                      : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  {label} ({counts[key]})
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "All", count: counts.all },
+                { value: "potential_match", label: "Potential match", count: counts.potential_match },
+                { value: "needs_review", label: "Needs review", count: counts.needs_review },
+                { value: "not_match", label: "Not match", count: counts.not_match },
+              ]}
+            />
           </div>
 
           <div className="space-y-4">

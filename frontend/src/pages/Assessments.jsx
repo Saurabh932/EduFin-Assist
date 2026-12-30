@@ -13,6 +13,8 @@ import {
 
 import { studentService } from "../services/studentService";
 import { assessmentService } from "../services/assessmentService";
+import { useToast } from "../components/ui/ToastProvider";
+import Stepper from "../components/ui/Stepper";
 
 const STATUS_STYLE = {
   completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -37,6 +39,7 @@ function Badge({ status }) {
 
 export default function Assessments() {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [searchParams] = useSearchParams();
   const [studentId, setStudentId] = useState(
     searchParams.get("studentId") || ""
@@ -71,19 +74,21 @@ export default function Assessments() {
     onSuccess: (created) => {
       setError("");
       setSelectedId(created.id);
+      toast.success(`Assessment finished (${created.status.replaceAll("_", " ")}).`);
       queryClient.invalidateQueries({ queryKey: ["assessments"] });
     },
     onError: (err) => {
-      setError(
-        err.response?.data?.detail || "Assessment workflow failed to run."
-      );
+      const msg = err.response?.data?.detail || "Assessment workflow failed to run.";
+      setError(msg);
+      toast.error(msg);
     },
   });
 
   const reviewMutation = useMutation({
     mutationFn: ({ id, payload }) => assessmentService.review(id, payload),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       setReviewComments("");
+      toast.success(`Assessment ${vars.payload.decision}.`);
       queryClient.invalidateQueries({ queryKey: ["assessments"] });
     },
   });
@@ -122,18 +127,9 @@ export default function Assessments() {
 
   return (
     <div className="space-y-7">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-          Agentic Orchestration (LangGraph)
-        </p>
-        <h1 className="mt-1.5 text-3xl font-bold text-slate-900">
-          Student assessments
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Run one stateful workflow across university matching, scholarships,
-          loan comparison, and optional policy RAG with human review gating.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        Assessments
+      </h1>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <form onSubmit={handleRun} className="space-y-4">
@@ -342,6 +338,36 @@ export default function Assessments() {
                   )}
                 </div>
 
+                {active.results?.policy_analysis && (
+                  <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 text-xs text-slate-700">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold text-slate-900">
+                        Lender policy analysis
+                      </p>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200">
+                        {active.results.policy_analysis.analysis_mode === "llm_rag"
+                          ? "LLM + RAG"
+                          : "Deterministic fallback"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5">{active.results.policy_analysis.summary}</p>
+                    {active.results.policy_analysis.key_conditions?.length > 0 && (
+                      <ul className="mt-2 list-disc space-y-0.5 pl-4">
+                        {active.results.policy_analysis.key_conditions.map((c, i) => (
+                          <li key={`pc-${i}`}>{c}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {active.results.policy_analysis.risks_and_caveats?.length > 0 && (
+                      <ul className="mt-2 list-disc space-y-0.5 pl-4 text-amber-800">
+                        {active.results.policy_analysis.risks_and_caveats.map((r, i) => (
+                          <li key={`pr-${i}`}>{r}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
                 {(active.warnings?.length > 0 || active.errors?.length > 0) && (
                   <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
                     <p className="font-semibold">Warnings & partial failures</p>
@@ -431,6 +457,23 @@ export default function Assessments() {
                   <GitBranch size={16} className="text-indigo-600" />
                   LangGraph execution trace
                 </h3>
+                <div className="mt-4 overflow-x-auto pb-2">
+                  <Stepper
+                    steps={(active.events || []).map((ev) => ({
+                      label: ev.node_name.replaceAll("_", " "),
+                      hint:
+                        ev.duration_ms != null ? `${ev.duration_ms} ms` : ev.status,
+                      status:
+                        ev.status === "completed"
+                          ? "completed"
+                          : ev.status === "awaiting_review"
+                          ? "warning"
+                          : ev.status === "failed"
+                          ? "failed"
+                          : "upcoming",
+                    }))}
+                  />
+                </div>
                 <div className="mt-4 space-y-2.5">
                   {(active.events || []).map((ev) => (
                     <div

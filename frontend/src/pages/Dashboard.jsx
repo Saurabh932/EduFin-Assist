@@ -1,17 +1,16 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
-  Users,
-  Building2,
-  Award,
-  Landmark,
-  GitBranch,
-  AlertCircle,
-  ArrowUpRight,
-  Plus,
-  Sparkles,
-  BookOpen,
-} from "lucide-react";
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { studentService } from "../services/studentService";
 import { universityService } from "../services/universityService";
@@ -19,15 +18,8 @@ import { scholarshipService } from "../services/scholarshipService";
 import { financeService } from "../services/financeService";
 import { assessmentService } from "../services/assessmentService";
 import knowledgeService from "../services/knowledgeService";
-import StatCard from "../components/ui/StatCard";
-
-const ASSESSMENT_BADGE = {
-  completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  approved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  awaiting_review: "bg-amber-50 text-amber-800 ring-amber-200",
-  rejected: "bg-red-50 text-red-700 ring-red-200",
-  failed: "bg-red-50 text-red-700 ring-red-200",
-};
+import ActionMenu from "../components/ui/ActionMenu";
+import CountUp from "../components/ui/CountUp";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -36,27 +28,22 @@ export default function Dashboard() {
     queryKey: ["students"],
     queryFn: studentService.getAll,
   });
-
   const universitiesQuery = useQuery({
     queryKey: ["universities", "", ""],
     queryFn: () => universityService.getUniversities({ limit: 100, offset: 0 }),
   });
-
   const scholarshipsQuery = useQuery({
     queryKey: ["scholarships", "", ""],
     queryFn: () => scholarshipService.getScholarships({ limit: 100, offset: 0 }),
   });
-
   const loansQuery = useQuery({
     queryKey: ["loan-products", "", "", ""],
     queryFn: () => financeService.getLoanProducts({ limit: 100, offset: 0 }),
   });
-
   const assessmentsQuery = useQuery({
     queryKey: ["assessments", ""],
     queryFn: () => assessmentService.list(),
   });
-
   const knowledgeQuery = useQuery({
     queryKey: ["knowledge-documents"],
     queryFn: () => knowledgeService.getDocuments(),
@@ -68,9 +55,17 @@ export default function Dashboard() {
   const loanProducts = loansQuery.data || [];
   const assessments = assessmentsQuery.data || [];
   const knowledgeCount = knowledgeQuery.data?.items?.length ?? 0;
+
   const awaitingReviewCount = assessments.filter(
     (a) => a.status === "awaiting_review"
   ).length;
+  const studentsWithProfile = students.filter(
+    (s) => s.nationality && s.country_of_residence
+  ).length;
+  const profilePct =
+    students.length > 0
+      ? Math.round((studentsWithProfile / students.length) * 100)
+      : 0;
 
   const studentNameById = Object.fromEntries(
     students.map((s) => [s.id, `${s.first_name} ${s.last_name}`])
@@ -78,251 +73,508 @@ export default function Dashboard() {
 
   const recentStudents = [...students]
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    .slice(0, 6);
+    .slice(0, 5);
 
   const recentAssessments = assessments.slice(0, 5);
 
-  return (
-    <div className="space-y-8">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-            Counsellor Dashboard
-          </p>
-          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">
-            Good to see you
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            Unified view of students, eligibility matching, loan comparisons,
-            RAG knowledge, and LangGraph assessments.
-          </p>
-        </div>
+  const chartData = useMemo(() => {
+    const sList = studentsQuery.data || [];
+    const schList = scholarshipsQuery.data || [];
+    const loanList = loansQuery.data || [];
+    const countBy = (items, getter) => {
+      const map = new Map();
+      for (const item of items) {
+        const key = getter(item) || "Unspecified";
+        map.set(key, (map.get(key) || 0) + 1);
+      }
+      return [...map.entries()]
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count);
+    };
 
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            onClick={() => navigate("/assessments")}
-            className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
-          >
-            <GitBranch size={16} />
-            Run assessment
-          </button>
+    const byTargetCountry = countBy(sList, (s) => s.target_country);
+    const scholarshipsByCountry = countBy(schList, (s) => s.country);
+
+    // Combine demand & supply on shared country axis for one meaningful comparison
+    const studentMap = new Map(byTargetCountry.map((d) => [d.name, d.count]));
+    const scholarshipMap = new Map(
+      scholarshipsByCountry.map((d) => [d.name, d.count])
+    );
+    const allCountries = [
+      ...new Set([...studentMap.keys(), ...scholarshipMap.keys()]),
+    ];
+    const demandVsSupply = allCountries
+      .map((name) => ({
+        name,
+        short: name === "United Kingdom" ? "UK" : name === "United States" ? "USA" : name,
+        students: studentMap.get(name) || 0,
+        scholarships: scholarshipMap.get(name) || 0,
+      }))
+      .sort((a, b) => b.students + b.scholarships - (a.students + a.scholarships));
+
+    const ratedLoans = loanList.filter((l) => l.interest_rate_min != null);
+    const loanRates = ratedLoans
+      .map((l) => ({
+        id: l.id,
+        name: l.name
+          .replace(/\s*\([A-Z]{3}\)\s*/g, "")
+          .replace(/\s*\(Demo\)\s*/gi, "")
+          .trim(),
+        lender: l.lender_name,
+        currency: l.currency,
+        min: Number(l.interest_rate_min),
+        max: Number(l.interest_rate_max ?? l.interest_rate_min),
+      }))
+      .sort((a, b) => a.min - b.min)
+      .slice(0, 6);
+
+    const lowestLoan = loanRates[0];
+    const maxLoanScale = 16;
+
+    return {
+      demandVsSupply,
+      loanRates,
+      maxLoanScale,
+      topDestination: byTargetCountry[0],
+      topScholarshipCountry: scholarshipsByCountry[0],
+      lowestLoan,
+    };
+  }, [studentsQuery.data, scholarshipsQuery.data, loansQuery.data]);
+
+  return (
+    <div className="stagger space-y-6">
+      <section className="relative z-40 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          Overview
+        </h1>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionMenu
+            label="Quick actions"
+            items={[
+              {
+                label: "Run assessment",
+                onSelect: () => navigate("/assessments"),
+              },
+              {
+                label: "Programme matching",
+                onSelect: () => navigate("/matching"),
+              },
+              {
+                label: "Scholarship matching",
+                onSelect: () => navigate("/scholarship-matching"),
+              },
+              {
+                label: "Loan comparison",
+                onSelect: () => navigate("/loan-comparison"),
+              },
+              {
+                label: "Assistant",
+                onSelect: () => navigate("/knowledge/assistant"),
+              },
+            ]}
+          />
           <button
             onClick={() => navigate("/students")}
-            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
-            <Plus size={18} />
             Add student
           </button>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total students"
-          value={studentsQuery.isLoading ? "—" : students.length}
-          description="Registered student profiles"
-          icon={Users}
+      {/* Clean single-layer KPI strip with count-up numerals (no sparklines/progress) */}
+      <section className="grid overflow-hidden rounded-2xl bg-white sm:grid-cols-2 lg:grid-cols-5">
+        <MetricColumn
+          label="Total students"
+          value={studentsQuery.isLoading ? null : students.length}
+          badge={`${profilePct}% complete`}
+          meta={`${knowledgeCount} docs`}
+          tone="emerald"
+          onClick={() => navigate("/students")}
         />
-        <StatCard
-          title="Universities"
-          value={universitiesQuery.isLoading ? "—" : universities.length}
-          description="Active catalogue institutions"
-          icon={Building2}
+        <MetricColumn
+          label="Universities"
+          value={universitiesQuery.isLoading ? null : universities.length}
+          badge="Active"
+          meta="Catalogue"
+          tone="blue"
+          divided
+          onClick={() => navigate("/universities")}
         />
-        <StatCard
-          title="Scholarships"
-          value={scholarshipsQuery.isLoading ? "—" : scholarships.length}
-          description="Structured funding opportunities"
-          icon={Award}
+        <MetricColumn
+          label="Scholarships"
+          value={scholarshipsQuery.isLoading ? null : scholarships.length}
+          badge="Open"
+          meta="Eligible rules"
+          tone="emerald"
+          divided
+          onClick={() => navigate("/scholarships")}
         />
-        <StatCard
-          title="Loan products"
-          value={loansQuery.isLoading ? "—" : loanProducts.length}
-          description="Source-backed lender products"
-          icon={Landmark}
+        <MetricColumn
+          label="Loan products"
+          value={loansQuery.isLoading ? null : loanProducts.length}
+          badge="Tracked"
+          meta="Source-backed"
+          tone="neutral"
+          divided
+          onClick={() => navigate("/loans")}
+        />
+        <MetricColumn
+          label="Awaiting review"
+          value={assessmentsQuery.isLoading ? null : awaitingReviewCount}
+          badge={`${assessments.length} total`}
+          meta="Checkpoints"
+          tone={awaitingReviewCount > 0 ? "amber" : "neutral"}
+          divided
+          onClick={() => navigate("/assessments")}
         />
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <StatCard
-          title="Assessments run"
-          value={assessmentsQuery.isLoading ? "—" : assessments.length}
-          description="LangGraph workflow executions"
-          icon={GitBranch}
-        />
-        <StatCard
-          title="Awaiting review"
-          value={assessmentsQuery.isLoading ? "—" : awaitingReviewCount}
-          description="Human checkpoints pending"
-          icon={AlertCircle}
-        />
-        <StatCard
-          title="Knowledge docs"
-          value={knowledgeQuery.isLoading ? "—" : knowledgeCount}
-          description="Indexed policy & reference files"
-          icon={BookOpen}
-        />
+      {/* Balanced 7/5 analytics row: combined demand vs supply + floating loan range bars */}
+      <section className="grid gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <ChartCard
+            title="Student demand vs. scholarship supply"
+            legend={[
+              { label: "Students", color: "#5b8def" },
+              { label: "Scholarships", color: "#34b89a" },
+            ]}
+            insight={
+              chartData.topDestination && chartData.topScholarshipCountry
+                ? `${chartData.topDestination.name} leads student demand (${chartData.topDestination.count}), while ${chartData.topScholarshipCountry.name} offers the largest scholarship pool (${chartData.topScholarshipCountry.count}).`
+                : "Add student target countries and scholarships to compare demand against supply."
+            }
+          >
+            <ResponsiveContainer width="100%" height={260}>
+              <BarChart
+                data={chartData.demandVsSupply}
+                margin={{ top: 18, right: 8, left: -12, bottom: 0 }}
+                barGap={6}
+              >
+                <defs>
+                  <linearGradient id="barStudents" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#5b8def" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="#5b8def" stopOpacity="0.55" />
+                  </linearGradient>
+                  <linearGradient id="barScholarships" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#34b89a" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="#34b89a" stopOpacity="0.55" />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="rgba(148,163,184,0.16)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="short"
+                  tick={{ fontSize: 12, fill: "#8b92a0" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "#8b92a0" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: "rgba(148,163,184,0.06)", radius: 8 }}
+                  contentStyle={{
+                    borderRadius: 10,
+                    border: "none",
+                    background: "#1c1c1f",
+                    color: "#f4f4f5",
+                    fontSize: 12,
+                  }}
+                />
+                <Bar
+                  dataKey="students"
+                  name="Students"
+                  fill="url(#barStudents)"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={26}
+                >
+                  <LabelList
+                    dataKey="students"
+                    position="top"
+                    style={{ fontSize: 10, fill: "#8b92a0", fontWeight: 600 }}
+                  />
+                </Bar>
+                <Bar
+                  dataKey="scholarships"
+                  name="Scholarships"
+                  fill="url(#barScholarships)"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={26}
+                >
+                  <LabelList
+                    dataKey="scholarships"
+                    position="top"
+                    style={{ fontSize: 10, fill: "#8b92a0", fontWeight: 600 }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </ChartCard>
+        </div>
+
+        <div className="lg:col-span-5">
+          <ChartCard
+            title="Loan rate ranges (%)"
+            legend={[{ label: "0 – 16% APR", color: "#5b8def" }]}
+            insight={
+              chartData.lowestLoan
+                ? `Lowest starting rate is ${chartData.lowestLoan.min.toFixed(2)}% (${chartData.lowestLoan.name}, ${chartData.lowestLoan.currency}). Compare collateral & fees before deciding.`
+                : "Add loan products with interest rates to compare borrowing costs."
+            }
+          >
+            {chartData.loanRates.length === 0 ? (
+              <div className="flex h-[260px] items-center justify-center text-xs text-slate-400">
+                No rated loan products yet.
+              </div>
+            ) : (
+              <div className="flex h-[260px] flex-col justify-between py-1">
+                {chartData.loanRates.map((loan) => {
+                  const leftPct = (loan.min / chartData.maxLoanScale) * 100;
+                  const widthPct = Math.max(
+                    ((loan.max - loan.min) / chartData.maxLoanScale) * 100,
+                    3
+                  );
+                  return (
+                    <button
+                      key={loan.id}
+                      type="button"
+                      onClick={() => navigate("/loans")}
+                      title={`${loan.lender} · ${loan.currency}`}
+                      className="group rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-50"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-xs font-medium text-slate-700 group-hover:text-slate-900">
+                          {loan.name}
+                        </span>
+                        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500">
+                          {loan.min.toFixed(1)}–{loan.max.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="relative mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="absolute top-0 h-full rounded-full transition-all duration-300 group-hover:brightness-110"
+                          style={{
+                            left: `${leftPct}%`,
+                            width: `${widthPct}%`,
+                            background:
+                              "linear-gradient(90deg, #34b89a 0%, #5b8def 100%)",
+                          }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+
+                <div className="flex justify-between px-2 pt-1 text-[10px] tabular-nums text-slate-400">
+                  <span>0%</span>
+                  <span>4%</span>
+                  <span>8%</span>
+                  <span>12%</span>
+                  <span>16%</span>
+                </div>
+              </div>
+            )}
+          </ChartCard>
+        </div>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-100 p-5">
-            <div>
-              <h2 className="font-bold text-slate-900">Recent students</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Open a profile to upload documents or verify records
-              </p>
-            </div>
-
+      {/* Two balanced, clean list panels (no harsh divide-y lines) */}
+      <section className="grid gap-5 lg:grid-cols-12">
+        <div className="flex h-full flex-col rounded-2xl bg-white p-5 lg:col-span-6">
+          <div className="mb-3 flex items-center justify-between px-2">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Recent students
+            </h2>
             <button
               onClick={() => navigate("/students")}
-              className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800"
+              className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             >
-              View all <ArrowUpRight size={16} />
+              View all
             </button>
           </div>
 
           {studentsQuery.isLoading ? (
-            <p className="p-6 text-sm text-slate-500">Loading students...</p>
+            <p className="px-2 py-6 text-xs text-slate-500">Loading...</p>
           ) : studentsQuery.isError ? (
-            <p className="p-6 text-sm text-red-600">
-              Could not load students. Check that the backend is running.
+            <p className="px-2 py-6 text-xs text-red-600">
+              Could not load students.
             </p>
           ) : recentStudents.length === 0 ? (
-            <div className="p-12 text-center">
-              <Users className="mx-auto text-slate-300" size={34} />
-              <h3 className="mt-4 font-semibold text-slate-800">
-                No students yet
-              </h3>
-            </div>
+            <p className="px-2 py-8 text-center text-xs text-slate-500">
+              No students yet.
+            </p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="space-y-1">
               {recentStudents.map((student) => (
                 <button
                   key={student.id}
                   onClick={() => navigate(`/students/${student.id}`)}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-slate-50"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-700">
                       {student.first_name?.[0]}
                       {student.last_name?.[0]}
-                    </div>
-
+                    </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-800">
+                      <p className="truncate text-sm font-medium text-slate-800">
                         {student.first_name} {student.last_name}
                       </p>
                       <p className="truncate text-xs text-slate-500">
-                        {student.email || "No email provided"}
-                        {student.target_country
-                          ? ` · ${student.target_country}`
-                          : ""}
+                        {student.email || "No email"}
                       </p>
                     </div>
                   </div>
-
-                  <ArrowUpRight size={16} className="shrink-0 text-slate-400" />
+                  <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    {student.target_country || "—"}
+                  </span>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <div className="flex flex-col gap-6">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-100 p-5">
-              <div>
-                <h2 className="font-bold text-slate-900">Recent assessments</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Latest LangGraph workflow runs
-                </p>
-              </div>
-              <button
-                onClick={() => navigate("/assessments")}
-                className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800"
-              >
-                Open <ArrowUpRight size={16} />
-              </button>
-            </div>
+        <div className="flex h-full flex-col rounded-2xl bg-white p-5 lg:col-span-6">
+          <div className="mb-3 flex items-center justify-between px-2">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Recent assessments
+            </h2>
+            <button
+              onClick={() => navigate("/assessments")}
+              className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            >
+              Open
+            </button>
+          </div>
 
-            {recentAssessments.length === 0 ? (
-              <p className="p-6 text-xs text-slate-500">
-                No assessments run yet. Click <strong>Run assessment</strong> to
-                coordinate university, scholarship, and loan checks in one flow.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {recentAssessments.map((a) => (
+          {recentAssessments.length === 0 ? (
+            <p className="px-2 py-8 text-center text-xs text-slate-500">
+              No assessments run yet.
+            </p>
+          ) : (
+            <div className="space-y-1">
+              {recentAssessments.map((a) => {
+                const statusClass =
+                  a.status === "completed" || a.status === "approved"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : a.status === "rejected" || a.status === "failed"
+                    ? "bg-red-50 text-red-700"
+                    : "bg-amber-50 text-amber-700";
+
+                return (
                   <button
                     key={a.id}
                     onClick={() =>
                       navigate(`/assessments?studentId=${a.student_id}`)
                     }
-                    className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-slate-50"
+                    className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-slate-50"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-800">
+                      <p className="truncate text-sm font-medium text-slate-800">
                         {studentNameById[a.student_id] ||
-                          `Student ${a.student_id.slice(0, 8)}`}
+                          a.student_id.slice(0, 8)}
                       </p>
-                      <p className="truncate text-[11px] text-slate-500">
+                      <p className="truncate text-xs text-slate-500">
                         {a.requested_capabilities.join(" · ")}
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ring-1 ${
-                        ASSESSMENT_BADGE[a.status] ||
-                        "bg-slate-100 text-slate-600 ring-slate-200"
-                      }`}
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ${statusClass}`}
                     >
                       {a.status.replaceAll("_", " ")}
                     </span>
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-2xl bg-gradient-to-br from-indigo-700 to-violet-800 p-6 text-white shadow-sm">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
-              <Sparkles size={20} />
+                );
+              })}
             </div>
-
-            <h2 className="mt-4 text-lg font-bold">Quick actions</h2>
-            <p className="mt-1.5 text-xs leading-5 text-indigo-100">
-              Jump directly into deterministic matching or policy research.
-            </p>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                onClick={() => navigate("/matching")}
-                className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
-              >
-                Programmes
-              </button>
-              <button
-                onClick={() => navigate("/scholarship-matching")}
-                className="rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25"
-              >
-                Scholarships
-              </button>
-              <button
-                onClick={() => navigate("/loan-comparison")}
-                className="rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25"
-              >
-                Loans
-              </button>
-              <button
-                onClick={() => navigate("/knowledge/assistant")}
-                className="rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25"
-              >
-                Ask AI
-              </button>
-            </div>
-          </div>
+          )}
         </div>
       </section>
     </div>
+  );
+}
+
+function ChartCard({ title, legend, insight, children }) {
+  return (
+    <div className="flex h-full flex-col rounded-2xl bg-white p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+        {legend && (
+          <div className="flex items-center gap-3 text-[11px] text-slate-500">
+            {legend.map((item) => (
+              <span key={item.label} className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: item.color }}
+                />
+                {item.label}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="mt-4">{children}</div>
+      <p className="mt-auto pt-4 text-xs leading-5 text-slate-500">
+        <strong className="font-semibold text-slate-700">Insight: </strong>
+        {insight}
+      </p>
+    </div>
+  );
+}
+
+function MetricColumn({
+  label,
+  value,
+  badge,
+  meta,
+  tone = "neutral",
+  divided = false,
+  onClick,
+}) {
+  const pillMap = {
+    emerald: "bg-emerald-50 text-emerald-700",
+    blue: "bg-blue-50 text-blue-700",
+    amber: "bg-amber-50 text-amber-700",
+    neutral: "bg-slate-100 text-slate-600",
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={
+        divided
+          ? { boxShadow: "inset 1px 0 0 rgba(128, 128, 136, 0.14)" }
+          : undefined
+      }
+      className="flex flex-col justify-between px-5 py-5 text-left transition-colors hover:bg-slate-50"
+    >
+      <p className="text-xs font-medium text-slate-500">{label}</p>
+
+      <span className="mt-2.5 text-3xl font-semibold tabular-nums leading-none tracking-tight text-slate-900">
+        {value === null ? "—" : <CountUp value={value} />}
+      </span>
+
+      <div className="mt-3.5 flex items-center gap-2">
+        <span
+          className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+            pillMap[tone] || pillMap.neutral
+          }`}
+        >
+          {badge}
+        </span>
+        {meta && (
+          <span className="truncate text-[11px] text-slate-400">{meta}</span>
+        )}
+      </div>
+    </button>
   );
 }
