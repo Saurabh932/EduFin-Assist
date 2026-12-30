@@ -1,5 +1,6 @@
 
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -13,7 +14,7 @@ from app.models.enums import (
 )
 from app.models.student import Student
 from app.models.student_language_test import StudentLanguageTest
-from app.schemas.language_test import LanguageTestCreate
+from app.schemas.language_test import LanguageTestCreate, LanguageTestUpdate
 
 
 async def create_language_test(
@@ -125,3 +126,37 @@ async def list_language_tests(
     )
 
     return list(result.scalars().all())
+
+
+async def update_language_test_verification(
+    student_id: uuid.UUID,
+    test_id: uuid.UUID,
+    payload: LanguageTestUpdate,
+    db: AsyncSession,
+) -> StudentLanguageTest:
+    """Update verification status of a student's language test."""
+    result = await db.execute(
+        select(StudentLanguageTest).where(
+            StudentLanguageTest.id == test_id,
+            StudentLanguageTest.student_id == student_id,
+        )
+    )
+    record = result.scalar_one_or_none()
+
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Language test not found for this student.",
+        )
+
+    record.verification_status = payload.verification_status
+    if payload.verification_status == VerificationStatus.VERIFIED:
+        record.verified_by = payload.verified_by or "Demo Counsellor"
+        record.verified_at = datetime.now(timezone.utc)
+    else:
+        record.verified_by = None
+        record.verified_at = None
+
+    await db.commit()
+    await db.refresh(record)
+    return record

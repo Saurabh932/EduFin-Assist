@@ -11,6 +11,9 @@ from app.models.university import University
 from app.models.programme import Programme
 from app.models.admission_requirement_group import AdmissionRequirementGroup
 from app.models.admission_requirement import AdmissionRequirement
+from app.models.scholarship import Scholarship
+from app.models.scholarship_requirement_group import ScholarshipRequirementGroup
+from app.models.scholarship_requirement import ScholarshipRequirement
 
 __all__ = [
     "Student",
@@ -25,4 +28,7 @@ __all__ = [
     "Programme",
     "AdmissionRequirementGroup",
     "AdmissionRequirement",
+    "Scholarship",
+    "ScholarshipRequirementGroup",
+    "ScholarshipRequirement",
 ]

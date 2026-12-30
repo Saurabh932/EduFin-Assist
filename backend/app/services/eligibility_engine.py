@@ -140,6 +140,8 @@ def evaluate_academic_requirement(requirement, records):
         if requirement.grading_system else None
     )
 
+    comparable_records = []
+
     for record in verified:
         actual_grading = (
             record.grading_system.strip().lower()
@@ -163,6 +165,8 @@ def evaluate_academic_requirement(requirement, records):
         if score is None:
             continue
 
+        comparable_records.append((record, score))
+
         if score >= minimum:
             return RequirementEvaluation(
                 requirement_id=requirement.id,
@@ -183,15 +187,32 @@ def evaluate_academic_requirement(requirement, records):
             message="An unverified academic record may affect the result.",
         )
 
+    if not comparable_records:
+        scale_label = requirement.grading_system or "required grading scale"
+        if requirement.maximum_score is not None:
+            scale_label = f"{scale_label} (out of {decimal_value(requirement.maximum_score)})"
+        return RequirementEvaluation(
+            requirement_id=requirement.id,
+            requirement_type="academic",
+            status=NEEDS_REVIEW,
+            message=(
+                f"No verified academic record uses the {scale_label}; "
+                "grading scales are not automatically converted."
+            ),
+        )
+
+    observed_record, observed_score = comparable_records[0]
+
     return RequirementEvaluation(
         requirement_id=requirement.id,
         requirement_type="academic",
         status=NOT_ELIGIBLE,
         message=(
-            "No verified academic record meets the required score "
-            "and grading scale."
+            "Verified academic score is below the minimum requirement "
+            f"({observed_score} < {minimum})."
         ),
-        observed_score=str(verified[0].score),
+        matched_record_id=observed_record.id,
+        observed_score=str(observed_score),
         required_score=str(minimum),
     )
 
@@ -242,14 +263,26 @@ def evaluate_language_requirement(requirement, records):
             message="No minimum language score has been configured.",
         )
 
-    for record in verified:
-        passed = all(
-            getattr(record, field) is not None
-            and decimal_value(getattr(record, field)) >= minimum
-            for field, minimum in configured_checks
-        )
+    has_missing_sections = False
+    best_missing_detail = None
+    best_failure_detail = None
+    best_failed_record = None
 
-        if passed:
+    for record in verified:
+        missing_fields = []
+        failed_fields = []
+
+        for field, minimum in configured_checks:
+            raw_value = getattr(record, field)
+            label = field.replace("_score", "")
+            if raw_value is None:
+                missing_fields.append(label)
+            elif decimal_value(raw_value) < minimum:
+                failed_fields.append(
+                    f"{label} {decimal_value(raw_value)} < {minimum}"
+                )
+
+        if not failed_fields and not missing_fields:
             return RequirementEvaluation(
                 requirement_id=requirement.id,
                 requirement_type="language",
@@ -259,6 +292,28 @@ def evaluate_language_requirement(requirement, records):
                 observed_score=str(record.overall_score),
                 required_score=str(requirement.minimum_score),
             )
+
+        if not failed_fields and missing_fields:
+            has_missing_sections = True
+            best_missing_detail = (record, missing_fields)
+        elif failed_fields and best_failure_detail is None:
+            best_failure_detail = failed_fields
+            best_failed_record = record
+
+    if has_missing_sections and best_missing_detail is not None:
+        record, missing_fields = best_missing_detail
+        return RequirementEvaluation(
+            requirement_id=requirement.id,
+            requirement_type="language",
+            status=NEEDS_REVIEW,
+            message=(
+                "Missing language score(s) required for evaluation: "
+                f"{', '.join(missing_fields)}."
+            ),
+            matched_record_id=record.id,
+            observed_score=str(record.overall_score),
+            required_score=str(requirement.minimum_score),
+        )
 
     if unverified:
         return RequirementEvaluation(
@@ -272,8 +327,12 @@ def evaluate_language_requirement(requirement, records):
         requirement_id=requirement.id,
         requirement_type="language",
         status=NOT_ELIGIBLE,
-        message="Verified language test does not meet all minimum scores.",
-        observed_score=str(verified[0].overall_score),
+        message=(
+            "Verified language test does not meet minimum score(s): "
+            f"{', '.join(best_failure_detail)}."
+        ),
+        matched_record_id=best_failed_record.id,
+        observed_score=str(best_failed_record.overall_score),
         required_score=str(requirement.minimum_score),
     )
 

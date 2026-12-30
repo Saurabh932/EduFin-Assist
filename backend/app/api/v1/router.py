@@ -32,19 +32,23 @@ from app.services.document_extractor import (
 from app.schemas.academic_record import (
     AcademicRecordCreate,
     AcademicRecordResponse,
+    AcademicRecordUpdate,
 )
 from app.schemas.language_test import (
     LanguageTestCreate,
     LanguageTestResponse,
+    LanguageTestUpdate,
 )
 
 from app.services.academic_record import (
     create_academic_record,
     list_academic_records,
+    update_academic_record_verification,
 )
 from app.services.language_test import (
     create_language_test,
     list_language_tests,
+    update_language_test_verification,
 )
 from app.models.extraction import ExtractionResult
 from app.models.review import DocumentReview
@@ -66,6 +70,10 @@ from app.api.v1.knowledge import knowledge_router
 from app.api.v1.university_catalogue import university_catalogue_router
 from app.api.v1.eligibility import eligibility_router
 from app.api.v1.university_matching import matching_router
+from app.api.v1.scholarship_catalogue import scholarship_catalogue_router
+from app.api.v1.scholarship_eligibility import (
+    scholarship_eligibility_router,
+)
 
 
 api_router = APIRouter()
@@ -164,6 +172,13 @@ async def update_student(
         )
 
     updates = payload.model_dump(exclude_unset=True)
+
+    for non_nullable in (
+        "residency_verification_status",
+        "financial_need_verification_status",
+    ):
+        if non_nullable in updates and updates[non_nullable] is None:
+            del updates[non_nullable]
 
     for field, value in updates.items():
         setattr(student, field, value)
@@ -555,7 +570,8 @@ api_router.include_router(knowledge_router)
 api_router.include_router(university_catalogue_router)
 api_router.include_router(eligibility_router)
 api_router.include_router(matching_router)
-
+api_router.include_router(scholarship_catalogue_router)
+api_router.include_router(scholarship_eligibility_router)
 
 # --------------------------------------------------
 # STUDENT ACADEMIC & LANGUAGE RECORD ENDPOINTS
@@ -598,6 +614,25 @@ async def get_student_academic_records(
     )
 
 
+@api_router.patch(
+    "/students/{student_id}/academic-records/{record_id}",
+    response_model=AcademicRecordResponse,
+    tags=["Student Records"],
+)
+async def verify_student_academic_record(
+    student_id: uuid.UUID,
+    record_id: uuid.UUID,
+    payload: AcademicRecordUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    return await update_academic_record_verification(
+        student_id=student_id,
+        record_id=record_id,
+        payload=payload,
+        db=db,
+    )
+
+
 @api_router.post(
     "/students/{student_id}/language-tests",
     response_model=LanguageTestResponse,
@@ -631,5 +666,24 @@ async def get_student_language_tests(
 ):
     return await list_language_tests(
         student_id=student_id,
+        db=db,
+    )
+
+
+@api_router.patch(
+    "/students/{student_id}/language-tests/{test_id}",
+    response_model=LanguageTestResponse,
+    tags=["Student Records"],
+)
+async def verify_student_language_test(
+    student_id: uuid.UUID,
+    test_id: uuid.UUID,
+    payload: LanguageTestUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    return await update_language_test_verification(
+        student_id=student_id,
+        test_id=test_id,
+        payload=payload,
         db=db,
     )
