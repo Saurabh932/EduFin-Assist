@@ -21,21 +21,29 @@ import {
   ShieldCheck,
   Scale,
   GitBranch,
+  Trash2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { studentService } from "../services/studentService";
 import { documentService } from "../services/documentService";
 import StatusBadge from "../components/ui/StatusBadge";
+import { useToast } from "../components/ui/ToastProvider";
+import Stepper from "../components/ui/Stepper";
+import ProgressBar from "../components/ui/ProgressBar";
+import ApplyExtractionModal from "../components/student/ApplyExtractionModal";
 
 export default function StudentDetails() {
   const { studentId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [actionError, setActionError] = useState("");
   const [activeExtraction, setActiveExtraction] = useState(null);
+  const [applyModalExtraction, setApplyModalExtraction] = useState(null);
+  const [applyError, setApplyError] = useState("");
   const [correctedData, setCorrectedData] = useState("");
   const [reviewerName, setReviewerName] = useState("Demo Counsellor");
   const [reviewComments, setReviewComments] = useState("");
@@ -103,6 +111,7 @@ export default function StudentDetails() {
     onSuccess: () => {
       setSelectedFile(null);
       setActionError("");
+      toast.success("Document uploaded.");
       refreshDocuments();
     },
     onError: (error) => {
@@ -114,7 +123,10 @@ export default function StudentDetails() {
 
   const processMutation = useMutation({
     mutationFn: documentService.process,
-    onSuccess: refreshDocuments,
+    onSuccess: () => {
+      toast.success("Document text extracted.");
+      refreshDocuments();
+    },
     onError: (error) => {
       setActionError(
         error.response?.data?.detail || "Document processing failed."
@@ -127,13 +139,55 @@ export default function StudentDetails() {
     mutationFn: documentService.extract,
     onSuccess: (data) => {
       setActiveExtraction(data);
+      setApplyModalExtraction(data);
+      setApplyError("");
       setCorrectedData(JSON.stringify(data.extracted_data, null, 2));
       setActionError("");
+      toast.success("AI extraction completed — confirm values to add to profile.");
       refreshDocuments();
     },
     onError: (error) => {
       setActionError(
         error.response?.data?.detail || "AI extraction failed."
+      );
+    },
+  });
+
+  const applyExtractionMutation = useMutation({
+    mutationFn: ({ documentId, payload }) =>
+      documentService.applyExtraction(documentId, payload),
+    onSuccess: (data) => {
+      setApplyModalExtraction(null);
+      setApplyError("");
+      toast.success(data.message || "Details applied to student profile.");
+      queryClient.invalidateQueries({ queryKey: ["student", studentId] });
+      queryClient.invalidateQueries({ queryKey: ["academic-records", studentId] });
+      queryClient.invalidateQueries({ queryKey: ["language-tests", studentId] });
+      refreshDocuments();
+    },
+    onError: (error) => {
+      setApplyError(
+        error.response?.data?.detail || "Could not apply extracted details."
+      );
+    },
+  });
+
+  const deleteDocumentMutation = useMutation({
+    mutationFn: documentService.delete,
+    onSuccess: (_, documentId) => {
+      if (activeExtraction?.document_id === documentId) {
+        setActiveExtraction(null);
+      }
+      if (applyModalExtraction?.document_id === documentId) {
+        setApplyModalExtraction(null);
+      }
+      setActionError("");
+      toast.success("Document deleted.");
+      refreshDocuments();
+    },
+    onError: (error) => {
+      setActionError(
+        error.response?.data?.detail || "Could not delete document."
       );
     },
   });
@@ -144,6 +198,7 @@ export default function StudentDetails() {
     onSuccess: () => {
       setActiveExtraction(null);
       setActionError("");
+      toast.success("Document review submitted.");
       refreshDocuments();
     },
     onError: (error) => {
@@ -158,6 +213,7 @@ export default function StudentDetails() {
     onSuccess: () => {
       setEditingProfile(false);
       setProfileError("");
+      toast.success("Eligibility profile updated.");
       queryClient.invalidateQueries({ queryKey: ["student", studentId] });
       queryClient.invalidateQueries({ queryKey: ["students"] });
       queryClient.invalidateQueries({ queryKey: ["scholarshipMatches"] });
@@ -175,6 +231,7 @@ export default function StudentDetails() {
     onSuccess: () => {
       setShowAcademicForm(false);
       setAcademicError("");
+      toast.success("Academic record added.");
       setAcademicForm({
         qualification: "Bachelor of Technology",
         institution_name: "",
@@ -204,7 +261,12 @@ export default function StudentDetails() {
         verification_status: status,
         verified_by: status === "verified" ? reviewerName : null,
       }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.status === "verified"
+          ? "Academic record marked verified."
+          : "Academic record marked unverified."
+      );
       queryClient.invalidateQueries({ queryKey: ["academicRecords", studentId] });
       queryClient.invalidateQueries({ queryKey: ["scholarshipMatches"] });
       queryClient.invalidateQueries({ queryKey: ["matches"] });
@@ -217,6 +279,7 @@ export default function StudentDetails() {
     onSuccess: () => {
       setShowLanguageForm(false);
       setLanguageError("");
+      toast.success("Language test added.");
       setLanguageForm({
         test_type: "ielts",
         score_format: "ielts_band",
@@ -246,7 +309,12 @@ export default function StudentDetails() {
         verification_status: status,
         verified_by: status === "verified" ? reviewerName : null,
       }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.status === "verified"
+          ? "Language test marked verified."
+          : "Language test marked unverified."
+      );
       queryClient.invalidateQueries({ queryKey: ["languageTests", studentId] });
       queryClient.invalidateQueries({ queryKey: ["matches"] });
     },
@@ -408,6 +476,44 @@ export default function StudentDetails() {
     );
   }
 
+  const hasProfileDetails = Boolean(
+    student.nationality && student.country_of_residence
+  );
+  const hasDocuments = documents.length > 0;
+  const hasVerifiedRecords =
+    academicRecords.some((r) => r.verification_status === "verified") ||
+    languageTests.some((t) => t.verification_status === "verified");
+  const studentSteps = [
+    {
+      label: "Profile",
+      hint: hasProfileDetails ? "Details saved" : "Add nationality/residency",
+      status: hasProfileDetails ? "completed" : "active",
+    },
+    {
+      label: "Documents",
+      hint: hasDocuments ? `${documents.length} uploaded` : "Upload PDF/DOCX",
+      status: hasDocuments
+        ? "completed"
+        : hasProfileDetails
+        ? "active"
+        : "upcoming",
+    },
+    {
+      label: "Verify Records",
+      hint: hasVerifiedRecords ? "Verified" : "Mark records verified",
+      status: hasVerifiedRecords
+        ? "completed"
+        : hasDocuments
+        ? "active"
+        : "upcoming",
+    },
+    {
+      label: "Match & Assess",
+      hint: "Run checks",
+      status: hasVerifiedRecords ? "active" : "upcoming",
+    },
+  ];
+
   return (
     <div className="space-y-7">
       <button
@@ -417,6 +523,19 @@ export default function StudentDetails() {
         <ArrowLeft size={17} />
         Back to students
       </button>
+
+      <section className="space-y-4 rounded-2xl bg-white p-5">
+        <ProgressBar
+          label="Onboarding progress"
+          value={
+            (hasProfileDetails ? 1 : 0) +
+            (hasDocuments ? 1 : 0) +
+            (hasVerifiedRecords ? 1 : 0)
+          }
+          max={3}
+        />
+        <Stepper steps={studentSteps} />
+      </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-5">
@@ -1240,6 +1359,28 @@ export default function StudentDetails() {
                       Review submitted
                     </span>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Delete "${document.original_filename}"? This removes the uploaded file and its extraction history.`
+                        )
+                      ) {
+                        deleteDocumentMutation.mutate(document.id);
+                      }
+                    }}
+                    disabled={
+                      deleteDocumentMutation.isPending &&
+                      deleteDocumentMutation.variables === document.id
+                    }
+                    title="Delete document"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <Trash2 size={14} />
+                    Delete
+                  </button>
                 </div>
               </div>
             ))}
@@ -1264,12 +1405,25 @@ export default function StudentDetails() {
               </div>
             </div>
 
-            <button
-              onClick={() => setActiveExtraction(null)}
-              className="text-sm font-medium text-slate-500 hover:text-slate-900"
-            >
-              Close
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setApplyError("");
+                  setApplyModalExtraction(activeExtraction);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                <Sparkles size={14} />
+                Apply to profile
+              </button>
+              <button
+                onClick={() => setActiveExtraction(null)}
+                className="text-sm font-medium text-slate-500 hover:text-slate-900"
+              >
+                Close
+              </button>
+            </div>
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -1306,19 +1460,48 @@ export default function StudentDetails() {
           )}
 
           <div className="mt-6">
-            <label className="mb-2 block text-sm font-semibold text-slate-800">
-              Extracted information (JSON)
-            </label>
-            <textarea
-              rows={14}
-              value={correctedData}
-              onChange={(event) => setCorrectedData(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-6 outline-none focus:border-indigo-400"
-            />
-            <p className="mt-2 text-xs text-slate-500">
-              Edit the JSON only when corrections are necessary. Confirm
-              values against the source document.
+            <p className="mb-2.5 text-sm font-semibold text-slate-800">
+              Extracted details
             </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {Object.entries(activeExtraction.extracted_data || {})
+                .filter(
+                  ([key, value]) =>
+                    key !== "additional_information" &&
+                    value !== null &&
+                    value !== undefined &&
+                    value !== ""
+                )
+                .map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5"
+                  >
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      {key.replaceAll("_", " ")}
+                    </p>
+                    <p className="mt-0.5 text-sm font-medium text-slate-900">
+                      {typeof value === "boolean"
+                        ? value
+                          ? "Yes"
+                          : "No"
+                        : String(value)}
+                    </p>
+                  </div>
+                ))}
+            </div>
+
+            <details className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-slate-900">
+                Advanced: View / edit raw JSON
+              </summary>
+              <textarea
+                rows={10}
+                value={correctedData}
+                onChange={(event) => setCorrectedData(event.target.value)}
+                className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs leading-6 outline-none focus:border-indigo-400"
+              />
+            </details>
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -1378,6 +1561,22 @@ export default function StudentDetails() {
             </button>
           </div>
         </section>
+      )}
+
+      {applyModalExtraction && (
+        <ApplyExtractionModal
+          key={applyModalExtraction.document_id}
+          extraction={applyModalExtraction}
+          isSubmitting={applyExtractionMutation.isPending}
+          errorMessage={applyError}
+          onClose={() => {
+            setApplyModalExtraction(null);
+            setApplyError("");
+          }}
+          onApply={(documentId, payload) =>
+            applyExtractionMutation.mutate({ documentId, payload })
+          }
+        />
       )}
     </div>
   );

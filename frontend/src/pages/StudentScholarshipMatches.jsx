@@ -14,6 +14,10 @@ import {
 import { studentService } from "../services/studentService";
 import { scholarshipService } from "../services/scholarshipService";
 import ScholarshipEligibilityBadge from "../components/scholarship/ScholarshipEligibilityBadge";
+import SegmentedControl from "../components/ui/SegmentedControl";
+import { ListSkeleton } from "../components/ui/Skeleton";
+import EmptyState from "../components/ui/EmptyState";
+import Disclosure from "../components/ui/Disclosure";
 
 export default function StudentScholarshipMatches() {
   const [searchParams] = useSearchParams();
@@ -51,20 +55,9 @@ export default function StudentScholarshipMatches() {
 
   return (
     <div className="space-y-7">
-      <div>
-        <p className="text-sm font-semibold text-indigo-600">
-          SCHOLARSHIP INTELLIGENCE
-        </p>
-
-        <h1 className="mt-2 text-3xl font-bold text-slate-900">
-          Student scholarship matching
-        </h1>
-
-        <p className="mt-2 text-sm text-slate-500">
-          Evaluate student academic records against available scholarship
-          eligibility policies.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        Scholarship matching
+      </h1>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <label className="mb-2 block text-sm font-semibold text-slate-700">
@@ -98,22 +91,13 @@ export default function StudentScholarshipMatches() {
       </section>
 
       {!studentId ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <Target className="mx-auto text-slate-300" size={38} />
-
-          <h2 className="mt-4 font-bold text-slate-800">
-            Select a student to begin
-          </h2>
-
-          <p className="mt-2 text-sm text-slate-500">
-            The matching engine will evaluate the student's available
-            records against active scholarships.
-          </p>
-        </div>
+        <EmptyState
+          icon={Target}
+          title="Select a student to begin"
+          description="The matching engine evaluates the student's profile and records against active scholarships."
+        />
       ) : matchesQuery.isLoading ? (
-        <p className="rounded-xl bg-white p-8 text-center text-sm text-slate-500">
-          Evaluating scholarships for this student...
-        </p>
+        <ListSkeleton count={3} />
       ) : matchesQuery.isError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
           {matchesQuery.error.response?.data?.detail ||
@@ -132,27 +116,16 @@ export default function StudentScholarshipMatches() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {[
-                ["all", "All"],
-                ["eligible", "Eligible"],
-                ["needs_review", "Needs review"],
-                ["not_eligible", "Not eligible"],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStatusFilter(key)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    statusFilter === key
-                      ? "bg-indigo-600 text-white"
-                      : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  {label} ({statusCounts[key]})
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "All", count: statusCounts.all },
+                { value: "eligible", label: "Eligible", count: statusCounts.eligible },
+                { value: "needs_review", label: "Needs review", count: statusCounts.needs_review },
+                { value: "not_eligible", label: "Not eligible", count: statusCounts.not_eligible },
+              ]}
+            />
           </div>
 
           {visibleMatches.length === 0 ? (
@@ -236,11 +209,16 @@ function ScholarshipMatchCard({ match }) {
       </p>
 
       {match.categories?.length > 0 && (
-        <div className="mt-5 space-y-4">
-          <h4 className="text-sm font-bold text-slate-800">
-            Eligibility breakdown
-          </h4>
-
+        <Disclosure
+          label="Eligibility breakdown"
+          className="mt-5"
+          badge={
+            <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+              {match.categories.length} categories
+            </span>
+          }
+        >
+          <div className="space-y-4">
           {match.categories.map((category) => (
             <div
               key={category.category}
@@ -313,7 +291,8 @@ function ScholarshipMatchCard({ match }) {
               </div>
             </div>
           ))}
-        </div>
+          </div>
+        </Disclosure>
       )}
 
       {match.warnings?.length > 0 && (

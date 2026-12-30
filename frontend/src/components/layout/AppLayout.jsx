@@ -1,14 +1,32 @@
-import { Link, Outlet } from "react-router-dom";
-import { Bell, Search, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { Bell, Moon, Search, Sparkles, Sun } from "lucide-react";
 import Sidebar from "./Sidebar";
 
 export default function AppLayout() {
+  const { pathname } = useLocation();
+  const [darkMode, setDarkMode] = useState(() => {
+    const saved = localStorage.getItem("edufin-theme");
+    return saved ? saved === "dark" : true;
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add("dark");
+      localStorage.setItem("edufin-theme", "dark");
+    } else {
+      root.classList.remove("dark");
+      localStorage.setItem("edufin-theme", "light");
+    }
+  }, [darkMode]);
+
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-6 backdrop-blur md:px-8">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/90 px-6 backdrop-blur-md md:px-8">
           <div className="relative w-full max-w-md">
             <Search
               size={17}
@@ -22,6 +40,16 @@ export default function AppLayout() {
           </div>
 
           <div className="ml-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDarkMode((prev) => !prev)}
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label="Toggle color theme"
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600"
+            >
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+
             <button
               title="Notifications"
               className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600"
@@ -40,7 +68,9 @@ export default function AppLayout() {
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-6 md:p-8">
-          <Outlet />
+          <div key={pathname} className="swap-blur">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

@@ -10,7 +10,11 @@ from app.schemas.knowledge import (
     KnowledgeCitation,
     KnowledgeQueryResponse,
 )
-from app.services.hybrid_retrieval import retrieve_hybrid_chunks
+from app.services.langchain_rag import (
+    EduFinHybridRetriever,
+    build_rag_prompt_template,
+    documents_to_source_context,
+)
 from app.services.llm_provider import (
     LLMProviderError,
     OllamaProvider,
@@ -80,10 +84,18 @@ STRICT RULES:
 7. Select citation IDs only from the supplied sources.
 8. Never invent citation IDs.
 9. Keep the answer clear, concise, and useful to an education counsellor.
-10. The answer field MUST NEVER be empty.
-11. If evidence is insufficient, provide a short explanation
+10. FORMAT YOUR ANSWER IN CLEAN MARKDOWN:
+    - Use short paragraphs separated by a blank line (never a wall of text).
+    - Use bullet points (`- `) for lists of items, requirements, or key points.
+    - Use numbered lists (`1. `) for ordered steps.
+    - Use a Markdown table (`| col | col |`) when comparing values, fees, criteria, or policies.
+    - Use `###` headings when covering multiple sections or documents.
+    - Use **bold** for key terms, amounts, and deadlines.
+    - Do not write inline `Sources: [S1], [S2]` at the bottom; put IDs only in `citation_ids`.
+11. The answer field MUST NEVER be empty.
+12. If evidence is insufficient, provide a short explanation
     instead of returning an empty answer.
-12. Return only the JSON object matching the required schema.
+13. Return only the JSON object matching the required schema.
 """
 
 
@@ -172,46 +184,81 @@ async def answer_knowledge_question(
     if top_k < 1 or top_k > 10:
         raise ValueError("top_k must be between 1 and 10.")
 
-    # Step 1: Retrieve relevant chunks using hybrid retrieval.
-    retrieved_chunks = await retrieve_hybrid_chunks(
+    # Step 0: Instant deterministic handling for basic greetings/small talk.
+    normalized = re.sub(r"[^a-z0-9\s]", "", question.lower()).strip()
+    if normalized in {
+        "hi",
+        "hello",
+        "hey",
+        "hii",
+        "hiii",
+        "yo",
+        "good morning",
+        "good afternoon",
+        "good evening",
+    }:
+        return KnowledgeQueryResponse(
+            question=question,
+            answer=(
+                "Hi! I'm the **EduFin Assist Knowledge Assistant**.\n\n"
+                "Ask me anything about your indexed documents, such as:\n"
+                "- **Admissions:** eligibility criteria, deadlines, and required tests\n"
+                "- **Scholarships:** funding amounts, nationality, and residency rules\n"
+                "- **Tuition & Loans:** fee structures, interest rates, and policy terms\n"
+                "- **Summaries:** concise overviews of specific uploaded PDFs"
+            ),
+            insufficient_evidence=False,
+            citations=[],
+        )
+
+    if normalized in {"thanks", "thank you", "thank you so much", "thx"}:
+        return KnowledgeQueryResponse(
+            question=question,
+            answer="You're welcome! Let me know if you have another question about your documents.",
+            insufficient_evidence=False,
+            citations=[],
+        )
+
+    if normalized in {"help", "who are you", "what can you do"}:
+        return KnowledgeQueryResponse(
+            question=question,
+            answer=(
+                "I answer questions grounded strictly in your indexed knowledge base documents with page citations.\n\n"
+                "- Select **All documents** or a specific PDF in the dropdown below the composer.\n"
+                "- Ask factual questions, request summaries, or ask for comparisons."
+            ),
+            insufficient_evidence=False,
+            citations=[],
+        )
+
+    # Step 1: Retrieve relevant chunks via LangChain-wrapped hybrid retriever.
+    retriever = EduFinHybridRetriever(
         db=db,
-        query=question,
-        limit=top_k,
+        top_k=top_k,
         document_id=document_id,
-        candidate_limit=max(top_k * 2, 10),
     )
+    retrieved_docs = await retriever.ainvoke(question)
 
     # Step 2: Handle empty retrieval without calling the LLM.
-    if not retrieved_chunks:
+    if not retrieved_docs:
         return _insufficient_response(question)
 
-    # Step 3: Build source context and source-ID mapping.
-    context, source_map = _build_context(retrieved_chunks)
-
-    user_prompt = f"""
-Answer the following question using the supplied sources.
-
-QUESTION:
-{question}
-
-KNOWLEDGE SOURCES:
-{context}
-
-Return a JSON object with:
-- answer
-- insufficient_evidence
-- citation_ids
-
-For citation_ids, return only source IDs that directly support your answer.
-If the evidence is insufficient, return an empty citation_ids array.
-"""
+    # Step 3: Build source context and prompt via LangChain ChatPromptTemplate.
+    context, source_map = documents_to_source_context(retrieved_docs)
+    prompt_template = build_rag_prompt_template(SYSTEM_PROMPT)
+    messages = prompt_template.format_messages(
+        question=question,
+        context=context,
+    )
+    system_prompt = messages[0].content
+    user_prompt = messages[1].content
 
     # Step 4: Generate structured output.
     provider = OllamaProvider()
 
     try:
         raw_output = await provider.generate_json(
-            system_prompt=SYSTEM_PROMPT,
+            system_prompt=system_prompt,
             user_prompt=user_prompt,
             json_schema=RAG_JSON_SCHEMA,
         )

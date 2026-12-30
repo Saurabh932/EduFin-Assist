@@ -22,4 +22,13 @@ export const financeService = {
     const response = await api.post("/loans/estimate", payload);
     return response.data;
   },
+
+  analyzeLenderPolicies: async (studentId, params = {}) => {
+    const response = await api.post(
+      `/students/${studentId}/loan-policy-analysis`,
+      null,
+      { params }
+    );
+    return response.data;
+  },
 };

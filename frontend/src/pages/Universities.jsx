@@ -5,6 +5,8 @@ import { Search, Building2, SlidersHorizontal } from "lucide-react";
 
 import { universityService } from "../services/universityService";
 import UniversityCard from "../components/university/UniversityCard";
+import { CardGridSkeleton } from "../components/ui/Skeleton";
+import EmptyState from "../components/ui/EmptyState";
 
 export default function Universities() {
   const [search, setSearch] = useState("");
@@ -25,17 +27,9 @@ export default function Universities() {
 
   return (
     <div className="space-y-7">
-      <div>
-        <p className="text-sm font-semibold text-indigo-600">
-          UNIVERSITY INTELLIGENCE
-        </p>
-        <h1 className="mt-2 text-3xl font-bold text-slate-900">
-          University catalogue
-        </h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Explore universities and their available programmes.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        Universities
+      </h1>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="grid gap-4 md:grid-cols-2">
@@ -78,24 +72,18 @@ export default function Universities() {
       </div>
 
       {universitiesQuery.isLoading ? (
-        <p className="rounded-xl bg-white p-8 text-center text-sm text-slate-500">
-          Loading universities...
-        </p>
+        <CardGridSkeleton count={6} />
       ) : universitiesQuery.isError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
           {universitiesQuery.error.response?.data?.detail ||
             "Could not load universities. Check that the backend is running."}
         </div>
       ) : universities.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <Building2 className="mx-auto text-slate-300" size={35} />
-          <p className="mt-3 font-semibold text-slate-700">
-            No universities found
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            Try changing your search or country filter.
-          </p>
-        </div>
+        <EmptyState
+          icon={Building2}
+          title="No universities found"
+          description="Try changing your search or country filter."
+        />
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {universities.map((university) => (

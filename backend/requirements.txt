@@ -29,3 +29,16 @@ email-validator
 # RAG and vector search
 sentence-transformers
 qdrant-client
+rank-bm25
+
+# Agentic orchestration & LangChain Core
+langgraph
+langchain-core
+
+# Redis caching (optional fail-open client)
+redis
+
+# Optional OCR / layout parsing fallbacks for scanned PDFs:
+# docling
+# pytesseract
+# pillow

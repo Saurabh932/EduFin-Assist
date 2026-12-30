@@ -55,4 +55,16 @@ export const documentService = {
     );
     return response.data;
   },
+
+  applyExtraction: async (documentId, payload) => {
+    const response = await api.post(
+      `/documents/${documentId}/apply-extraction`,
+      payload
+    );
+    return response.data;
+  },
+
+  delete: async (documentId) => {
+    await api.delete(`/documents/${documentId}`);
+  },
 };

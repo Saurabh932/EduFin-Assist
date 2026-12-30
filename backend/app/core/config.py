@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     database_url: str
     redis_url: str
     qdrant_url: str
+    cache_enabled: bool = True
+    cache_ttl_seconds: int = 300
 
     db_echo: bool = False
 

@@ -4,6 +4,8 @@ import { Search, SlidersHorizontal, GraduationCap } from "lucide-react";
 
 import { scholarshipService } from "../services/scholarshipService";
 import ScholarshipCard from "../components/scholarship/ScholarshipCard";
+import { CardGridSkeleton } from "../components/ui/Skeleton";
+import EmptyState from "../components/ui/EmptyState";
 
 export default function Scholarships() {
   const [search, setSearch] = useState("");
@@ -24,20 +26,9 @@ export default function Scholarships() {
 
   return (
     <div className="space-y-7">
-      <div>
-        <p className="text-sm font-semibold text-indigo-600">
-          SCHOLARSHIP INTELLIGENCE
-        </p>
-
-        <h1 className="mt-2 text-3xl font-bold text-slate-900">
-          Scholarship catalogue
-        </h1>
-
-        <p className="mt-2 text-sm text-slate-500">
-          Discover scholarships, funding opportunities and eligibility
-          requirements for students.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        Scholarships
+      </h1>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="grid gap-4 md:grid-cols-2">
@@ -86,29 +77,18 @@ export default function Scholarships() {
       </div>
 
       {scholarshipsQuery.isLoading ? (
-        <p className="rounded-xl bg-white p-8 text-center text-sm text-slate-500">
-          Loading scholarships...
-        </p>
+        <CardGridSkeleton count={6} />
       ) : scholarshipsQuery.isError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
           {scholarshipsQuery.error.response?.data?.detail ||
             "Could not load scholarships. Check that the backend is running."}
         </div>
       ) : scholarships.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <GraduationCap
-            className="mx-auto text-slate-300"
-            size={38}
-          />
-
-          <p className="mt-3 font-semibold text-slate-700">
-            No scholarships found
-          </p>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Try changing your search or country filter.
-          </p>
-        </div>
+        <EmptyState
+          icon={GraduationCap}
+          title="No scholarships found"
+          description="Try changing your search or country filter."
+        />
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {scholarships.map((scholarship) => (
